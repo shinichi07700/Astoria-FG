@@ -234,6 +234,79 @@ function woFrom(r: Row): Row {
     batchSeq: num(r.batch_seq) || 1, plannedKg: num(r.planned_kg), status: str(r.status) || "Planned",
   };
 }
+function poRow(p: Row): Row {
+  return {
+    id: p.id, po_no: str(p.poNo), pr_id: nullable(p.prId), supplier: str(p.supplier),
+    supplier_id: nullable(p.supplierId),
+    material_code: str(p.materialCode), material_name: str(p.materialName),
+    qty: num(p.qty), received_qty: num(p.receivedQty), unit_price: num(p.unitPrice),
+    unit: str(p.unit), lead_days: num(p.leadDays), eta: nullable(p.eta),
+    status: str(p.status) || "Open", note: str(p.note),
+  };
+}
+function poFrom(r: Row): Row {
+  return {
+    id: r.id, poNo: str(r.po_no), prId: str(r.pr_id), supplier: str(r.supplier),
+    supplierId: str(r.supplier_id), materialCode: str(r.material_code),
+    materialName: str(r.material_name), qty: num(r.qty), receivedQty: num(r.received_qty),
+    unitPrice: num(r.unit_price), unit: str(r.unit), leadDays: num(r.lead_days),
+    eta: str(r.eta), status: str(r.status) || "Open", note: str(r.note),
+  };
+}
+function lotRow(l: Row): Row {
+  return {
+    id: l.id, lot_no: str(l.lotNo), material_code: str(l.materialCode),
+    material_name: str(l.materialName), po_id: nullable(l.poId), qty: num(l.qty),
+    qty_received: num(l.qtyReceived), uom: str(l.uom), received_at: nullable(l.receivedAt),
+    coa_ref: str(l.coaRef), halal_ref: str(l.halalRef), msds_ref: str(l.msdsRef),
+    expiry: nullable(l.expiry), status: str(l.status) || "Quarantine", note: str(l.note),
+  };
+}
+function lotFrom(r: Row): Row {
+  return {
+    id: r.id, lotNo: str(r.lot_no), materialCode: str(r.material_code),
+    materialName: str(r.material_name), poId: str(r.po_id), qty: num(r.qty),
+    qtyReceived: num(r.qty_received), uom: str(r.uom), receivedAt: str(r.received_at),
+    coaRef: str(r.coa_ref), halalRef: str(r.halal_ref), msdsRef: str(r.msds_ref),
+    expiry: str(r.expiry), status: str(r.status) || "Quarantine", note: str(r.note),
+  };
+}
+function txnRow(t: Row): Row {
+  return {
+    id: t.id, txn_type: str(t.txnType) || "ADJUST", material_code: str(t.materialCode),
+    material_name: str(t.materialName), lot_id: nullable(t.lotId), wo_id: nullable(t.woId),
+    qty: num(t.qty), uom: str(t.uom), ref_type: str(t.refType), ref_id: str(t.refId),
+    note: str(t.note), txn_at: str(t.txnAt),
+  };
+}
+function txnFrom(r: Row): Row {
+  return {
+    id: r.id, txnType: str(r.txn_type) || "ADJUST", materialCode: str(r.material_code),
+    materialName: str(r.material_name), lotId: str(r.lot_id), woId: str(r.wo_id),
+    qty: num(r.qty), uom: str(r.uom), refType: str(r.ref_type), refId: str(r.ref_id),
+    note: str(r.note), txnAt: str(r.txn_at),
+  };
+}
+function stgRow(s: Row): Row {
+  return {
+    id: s.id, staging_no: str(s.stagingNo), doc_type: str(s.docType) || "FR-PP-01",
+    wo_id: nullable(s.woId), campaign_no: str(s.campaignNo), fg_id: nullable(s.fgId),
+    material_code: str(s.materialCode), material_name: str(s.materialName),
+    lot_id: nullable(s.lotId), lot_no: str(s.lotNo), qty: num(s.qty), uom: str(s.uom),
+    status: str(s.status) || "Reserved", weighed_by: str(s.weighedBy),
+    weighed_at: str(s.weighedAt), note: str(s.note),
+  };
+}
+function stgFrom(r: Row): Row {
+  return {
+    id: r.id, stagingNo: str(r.staging_no), docType: str(r.doc_type) || "FR-PP-01",
+    woId: str(r.wo_id), campaignNo: str(r.campaign_no), fgId: str(r.fg_id),
+    materialCode: str(r.material_code), materialName: str(r.material_name),
+    lotId: str(r.lot_id), lotNo: str(r.lot_no), qty: num(r.qty), uom: str(r.uom),
+    status: str(r.status) || "Reserved", weighedBy: str(r.weighed_by),
+    weighedAt: str(r.weighed_at), note: str(r.note),
+  };
+}
 function payloadFrom(r: Row): Row {
   const payload = (r.payload && typeof r.payload === "object" ? r.payload : {}) as Row;
   return { ...payload, id: str(payload.id) || str(r.id) };
@@ -281,6 +354,10 @@ export const TABLES: StoreTable[] = [
   { name: "t_purchase_req", pk: "id", key: "id", store: "purchaseReqs", toRow: (r) => prRow(r), fromRow: prFrom },
   { name: "t_calloff", pk: "id", key: "id", store: "calloffs", toRow: (r) => coRow(r), fromRow: coFrom },
   { name: "t_work_order_bulk", pk: "id", key: "id", store: "workOrdersBulk", toRow: (r) => woRow(r), fromRow: woFrom },
+  { name: "t_purchase_order", pk: "id", key: "id", store: "purchaseOrders", toRow: (r) => poRow(r), fromRow: poFrom },
+  { name: "t_inventory_lot", pk: "id", key: "id", store: "inventoryLots", toRow: (r) => lotRow(r), fromRow: lotFrom },
+  { name: "t_inventory_txn", pk: "id", key: "id", store: "inventoryTxns", toRow: (r) => txnRow(r), fromRow: txnFrom },
+  { name: "t_staging", pk: "id", key: "id", store: "stagings", toRow: (r) => stgRow(r), fromRow: stgFrom },
   { name: "sims", pk: "id", key: "id", store: "sims",
     toRow: (r) => ({ id: r.id, no_sim: str(r.noSim), payload: r }),
     fromRow: payloadFrom },
