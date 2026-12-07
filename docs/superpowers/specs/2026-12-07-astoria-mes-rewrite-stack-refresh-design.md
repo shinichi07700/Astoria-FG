@@ -35,7 +35,7 @@ Scope: Astoria MES (this repo) + platform decisions that govern its shared Supab
    CSS uses CSS modules. No Tailwind. Print-faithful document CSS is preserved. No visual
    redesign at cutover — parity first.
 6. **Data access — supabase-js v2 + generated types.** TypeScript types generated from the
-   staging DB after each migration and checked in. Anon key injected at build time from GitHub
+   project DB after each migration and checked in. Anon key injected at build time from GitHub
    Actions secrets. RLS stays the server-side source of truth; no backend rewrite.
 7. **Offline-first core is ported, not replaced.** `store.js` (localStorage db, audit trail)
    and `sync.js` (pending marks, audit queue, 1.2 s debounced flush, online detection,
@@ -49,14 +49,18 @@ Scope: Astoria MES (this repo) + platform decisions that govern its shared Supab
    document imports. The browser calls a Supabase Edge Function (`formula-ocr`) that verifies
    the user's JWT, holds the n8n token server-side, and forwards the PDF. The token never ships
    to the client. Planned lab/stability/machine webhooks follow the same proxy pattern.
-10. **Environments — staging Supabase project.** A second project mirrors production for
-    development and migration dry-runs; production stays clean. Migrations are applied to
-    staging first, verified, then to production manually.
+10. **Environments — production only (revised 2026-12-07).** Originally a second staging
+    project mirrored production for development and migration dry-runs. The user dropped
+    staging the same day: the database holds no real business data yet, so the rewrite
+    (including the `/next/` preview) targets production `txruugumfhnnqimvrmsp` directly.
+    Migrations 015–019 applied to production on 2026-12-07; 020 was already applied. Revisit
+    a dev/staging project once real production data exists.
 11. **Testing.** Vitest ports the existing pure-logic tests with their fixtures (netting,
     sku-code, sku-store, audit-prune, demo-seed, OCR normalization) before each module is
     ported. Playwright covers the nine role views, golden paths, offline-queue flush, and
     per-document print diffs. A CI check fails if regenerated DB types differ; a startup schema
-    probe shows a banner if production lags staging (replaces ad-hoc optional-column probes).
+    probe shows a banner if the database lags the checked-in types (replaces ad-hoc
+    optional-column probes).
 12. **Full parity at cutover.** Every module, role view, print document, audit view, settings
     page, user admin, and the 13-char SKU tools move in one cutover. Vanilla is retired.
 13. **No Go/Rust for the MES.** PostgREST + RLS, Edge Functions, and `pg_cron` cover every
@@ -100,7 +104,7 @@ secret) → n8n → JSON back to the prefilled editor.
 
 ## Cutover gate
 
-1. Playwright parity suite green against staging.
+1. Playwright parity suite green against the target database.
 2. Print outputs diff-approved per document.
 3. Migration 020 confirmed applied on production; backup verified.
 4. Pages deploy switched to `web/dist` at root; legacy files removed.
@@ -148,7 +152,8 @@ rewrite branch is retired.
 
 ## Open actions
 
-- Create the staging Supabase project (bootstrap SQL + migrations 002–020, test users).
+- ~~Create the staging Supabase project~~ — dropped 2026-12-07 (production has no real data yet); migrations 015–019 applied to production instead.
+- Create the 11 `test.*@astoriaprima.com` accounts on production and add the four GitHub secrets.
 - Set the rewrite kickoff date and announce the hotfix-only freeze.
 - Rotate the OCR header token when moving it behind the Edge Function (the current value was
   client-visible in `supabase-config.js`).

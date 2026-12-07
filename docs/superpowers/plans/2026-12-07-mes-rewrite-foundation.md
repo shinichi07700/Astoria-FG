@@ -2,7 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Stand up the staging Supabase project and a deployable `web/` Vite SPA skeleton with auth, role-filtered shell, ported RBAC/idle/sync cores, and the n8n OCR proxy — ready for feature-by-feature parity work.
+**Goal:** Stand up the deployable `web/` Vite SPA skeleton with auth, role-filtered shell, ported RBAC/idle/sync cores, and the n8n OCR proxy — ready for feature-by-feature parity work.
+
+> **Revision 2026-12-07 (user decision):** the staging project is dropped — there is no real business data in the database yet, so the rewrite targets production (`txruugumfhnnqimvrmsp`) directly. Migrations 015–019 were applied to production on 2026-12-07; 020 was already applied. The preview at `/next/` therefore points at production; that is accepted until cutover.
 
 **Architecture:** New `web/` Vite + React 19 + TS app in this repo, served as a GitHub Pages preview at `<base>/next/` while the vanilla app stays at the root. Supabase access stays direct (PostgREST + RLS). The offline-first sync core is ported behind small injectable interfaces so it can be tested without a network. This plan covers foundation only; feature modules and print documents follow in Plan 2+.
 
@@ -16,65 +18,62 @@
 - No Next.js, no Tailwind, no realtime subscriptions, no Go/Rust.
 - UI copy in English; keep the rose/cream brand tokens exactly: `--accent #b12024`, `--bg #f9f6f6`, `--card #ffffff`, `--radius 14px`.
 - **Never modify `assets/js/rbac.js`** — `tools/gen-rls.js` reads it to generate migrations 008/013. The TS port mirrors it; a parity test enforces no drift.
-- All schema work happens on the **staging** project first; production (`txruugumfhnnqimvrmsp`) is never touched in this plan.
+- Schema work runs directly on production (`txruugumfhnnqimvrmsp`) per the 2026-12-07 revision above; take a full backup (`supabase db dump`) before any destructive migration.
 - Supabase URL/anon key come from build-time env (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`); no secrets committed.
 - The rewrite requires a signed-in cloud session. The legacy "local-only, no account" mode is **not** carried forward (flagged for the Settings parity task).
 - Commit message prefix for this work: `Web: ...`.
 
 ### Plan 1 scope boundary
 
-In scope: staging project, `web/` scaffold, tokens + shell, Supabase client + generated types, RBAC port, idle-session port, sync-engine core, login/session/guards, OCR Edge Function, CI + preview deploy.
+In scope: target database setup, `web/` scaffold, tokens + shell, Supabase client + generated types, RBAC port, idle-session port, sync-engine core, login/session/guards, OCR Edge Function, CI + preview deploy.
 
 Out of scope (later plans): the local Store port with entity mutators, table row mappers, every feature page, print documents, Settings/users/audit/recode parity, E2E role matrix against real data, cutover.
 
 ---
 
-### Task 1: Create and verify the staging Supabase project
+### Task 1: Prepare the target Supabase project (production, no staging)
 
 **Files:** none in repo (ops task). Values go to GitHub secrets and `web/.env.local` (gitignored).
 
 **Interfaces:**
-- Produces: staging project ref, URL, anon key, service-role key, 11 confirmed test accounts (`test.<role>@astoriaprima.com` / `Test1234!`).
+- Produces: project ref, URL, anon key, service-role key, 11 confirmed test accounts (`test.<role>@astoriaprima.com` / `Test1234!`).
 
-- [ ] **Step 1: Create the project**
+- [x] **Step 1: Project** — production project `txruugumfhnnqimvrmsp` is the target (staging dropped 2026-12-07 by user decision; no real data yet). Keys in Project Settings → API.
 
-Supabase Dashboard → New project. Name `astoria-mes-staging`, same organization, region closest to Indonesia, generate and store the database password. Record from Project Settings → API: project ref, URL, `anon` key, `service_role` key.
+- [x] **Step 2: Apply the pending migrations** — done 2026-12-07 through the session pooler (`aws-0-ap-northeast-1.pooler.supabase.com:5432`) with the Supabase Root 2021 CA pinned:
 
-- [ ] **Step 2: Apply the schema baseline**
+1. `supabase/migrations/015_audit_prune.sql` — applied
+2. `supabase/migrations/016_formula_product_name_variant.sql` — applied
+3. `supabase/migrations/017_formula_submodules.sql` — applied
+4. `supabase/migrations/018_ffs_fps_spec_model.sql` — applied
+5. `supabase/migrations/019_audit_retention_2y.sql` — applied
+6. `supabase/migrations/020_sku_codification.sql` — already applied earlier; **do not re-run** (its trigger/policy statements are unguarded)
 
-Open SQL Editor and run, in order, pasting each whole file:
-
-1. `supabase/new-project-bootstrap.sql` (schema + migrations 002–014)
-2. `supabase/migrations/015_audit_prune.sql`
-3. `supabase/migrations/016_formula_product_name_variant.sql`
-4. `supabase/migrations/017_formula_submodules.sql`
-5. `supabase/migrations/018_ffs_fps_spec_model.sql`
-6. `supabase/migrations/019_audit_retention_2y.sql`
-7. `supabase/migrations/020_sku_codification.sql`
-
-- [ ] **Step 3: Verify the schema**
-
-Run in SQL Editor:
+- [x] **Step 3: Verify the schema** (verified 2026-12-07 via PostgREST with the anon key)
 
 ```sql
 select table_name from information_schema.tables
- where table_schema = 'public' order by 1;
-
-select column_name from information_schema.columns
- where table_name = 'fg_master'
-   and column_name in ('legacy_code', 'brand_id', 'dosage_form')
+ where table_schema = 'public'
+   and table_name in ('profiles','fg_master','bom_lines','m_brand','audit_log',
+                      'm_formula_lab','m_formula_stab','m_formula_machine')
  order by 1;
+
+select table_name, column_name from information_schema.columns
+ where (table_name = 'fg_master'  and column_name in ('legacy_code','brand_id'))
+    or (table_name = 'm_formula'  and column_name in ('product_name','variant','pdr_no','dosage_form'))
+    or (table_name = 'm_packaging' and column_name in ('product_name','container','revisi'))
+ order by 1, 2;
 ```
 
-Expected: the table list includes `profiles`, `fg_master`, `bom_lines`, `m_brand`, `audit_log`; the column query returns 3 rows (`brand_id`, `dosage_form`, `legacy_code`).
+Expected: all 8 tables exist; 9 column rows return (`dosage_form` belongs to `m_formula`, not `fg_master` — the original query in this plan was wrong).
 
 - [ ] **Step 4: Create the 11 test accounts**
 
-In PowerShell from the repo root, with the staging service key:
+In PowerShell from the repo root, with the production service_role key (the profiles table is currently empty of test accounts; existing staff accounts are untouched):
 
 ```powershell
-$env:SUPABASE_URL = "https://<staging-ref>.supabase.co"
-$env:SUPABASE_SERVICE_KEY = "<staging service_role key>"
+$env:SUPABASE_URL = "https://txruugumfhnnqimvrmsp.supabase.co"
+$env:SUPABASE_SERVICE_KEY = "<production service_role key>"
 $users = @(
   @{ E = "test.admin@astoriaprima.com";      R = "Admin" },
   @{ E = "test.rnd.formula@astoriaprima.com"; R = "RND Formula" },
@@ -105,15 +104,15 @@ Expected: 11 rows, one per role.
 
 GitHub repo → Settings → Secrets and variables → Actions. Add:
 
-- `STAGING_SUPABASE_URL`
-- `STAGING_SUPABASE_ANON_KEY`
-- `STAGING_PROJECT_REF`
+- `SUPABASE_URL` — `https://txruugumfhnnqimvrmsp.supabase.co`
+- `SUPABASE_ANON_KEY`
+- `SUPABASE_PROJECT_REF` — `txruugumfhnnqimvrmsp`
 - `SUPABASE_ACCESS_TOKEN` (Supabase Dashboard → Account → Access Tokens)
 
 Write `web/.env.local` locally (created in Task 4):
 
 ```
-VITE_SUPABASE_URL=https://<staging-ref>.supabase.co
+VITE_SUPABASE_URL=https://txruugumfhnnqimvrmsp.supabase.co
 VITE_SUPABASE_ANON_KEY=<anon key>
 ```
 
@@ -562,16 +561,16 @@ Expected: FAIL — module not found.
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
-: "${SUPABASE_PROJECT_REF:?set SUPABASE_PROJECT_REF to the staging project ref}"
+: "${SUPABASE_PROJECT_REF:?set SUPABASE_PROJECT_REF to the Supabase project ref}"
 npx supabase gen types typescript --project-id "$SUPABASE_PROJECT_REF" --schema public \
   > src/lib/database.types.ts
 ```
 
-Run, using the staging ref and a personal access token:
+Run, using the project ref and a personal access token:
 
 ```bash
 cd web
-SUPABASE_ACCESS_TOKEN="<token>" SUPABASE_PROJECT_REF="<staging-ref>" bash scripts/gen-types.sh
+SUPABASE_ACCESS_TOKEN="<token>" SUPABASE_PROJECT_REF="txruugumfhnnqimvrmsp" bash scripts/gen-types.sh
 ```
 
 Expected: `src/lib/database.types.ts` exists, starts with `export type Json =` and contains `fg_master`.
@@ -623,7 +622,7 @@ interface ImportMeta {
 `web/.env.example`:
 
 ```
-VITE_SUPABASE_URL=https://<staging-ref>.supabase.co
+VITE_SUPABASE_URL=https://txruugumfhnnqimvrmsp.supabase.co
 VITE_SUPABASE_ANON_KEY=<anon key>
 ```
 
@@ -1784,7 +1783,7 @@ function json(body: unknown, status: number) {
 }
 ```
 
-- [ ] **Step 4: Configure and deploy to staging**
+- [ ] **Step 4: Configure and deploy the function**
 
 Generate a new token (do not reuse the old client-visible `1234567890`), update the n8n Header Auth credential `Astoria OCR Token` to the new value, then:
 
@@ -1794,20 +1793,20 @@ SUPABASE_ACCESS_TOKEN="<token>" npx supabase secrets set \
   N8N_OCR_URL="https://n8n-bdghopjw19dv.eu1.sumopod.my.id/webhook/astoria/formula-ocr" \
   N8N_OCR_TOKEN="<new random token>" \
   APP_ORIGIN="<pages preview origin>" \
-  --project-ref "<staging-ref>"
+  --project-ref "txruugumfhnnqimvrmsp"
 SUPABASE_ACCESS_TOKEN="<token>" npx supabase functions deploy formula-ocr \
-  --project-ref "<staging-ref>" --no-verify-jwt
+  --project-ref "txruugumfhnnqimvrmsp" --no-verify-jwt
 ```
 
 `--no-verify-jwt` because the function verifies the JWT itself via `getUser()` (this keeps the CORS/401 behavior explicit).
 
-- [ ] **Step 5: Verify against staging**
+- [ ] **Step 5: Verify against the deployed function**
 
 ```bash
-TOKEN=$(curl -s -X POST "https://<staging-ref>.supabase.co/auth/v1/token?grant_type=password" \
+TOKEN=$(curl -s -X POST "https://txruugumfhnnqimvrmsp.supabase.co/auth/v1/token?grant_type=password" \
   -H "apikey: <anon key>" -H "Content-Type: application/json" \
   -d '{"email":"test.admin@astoriaprima.com","password":"Test1234!"}' | jq -r .access_token)
-curl -s -X POST "https://<staging-ref>.supabase.co/functions/v1/formula-ocr" \
+curl -s -X POST "https://txruugumfhnnqimvrmsp.supabase.co/functions/v1/formula-ocr" \
   -H "Authorization: Bearer $TOKEN" -F "file=@<a digitally-exported formula pdf>"
 ```
 
@@ -1865,7 +1864,7 @@ jobs:
         working-directory: web
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_PROJECT_REF: ${{ secrets.STAGING_PROJECT_REF }}
+      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -1883,8 +1882,8 @@ jobs:
           git diff --exit-code -- src/lib/database.types.ts
       - name: Build preview
         env:
-          VITE_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.STAGING_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: npm run build -- --base="/${{ github.event.repository.name }}/next/"
       - name: Assemble site (legacy root + preview)
         working-directory: .
@@ -1916,7 +1915,7 @@ Repo Settings → Pages → Build and deployment → Source: **GitHub Actions**.
 
 - [ ] **Step 3: Push and verify**
 
-Push to `main`. When the workflow is green, open the site root (legacy app must be unchanged) and `<site>/next/` (login screen). Sign in with a staging test account and confirm the role-filtered shell.
+Push to `main`. When the workflow is green, open the site root (legacy app must be unchanged) and `<site>/next/` (login screen). Sign in with a test account and confirm the role-filtered shell.
 
 - [ ] **Step 4: Commit**
 
