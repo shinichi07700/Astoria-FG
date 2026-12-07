@@ -1,0 +1,7 @@
+.shell { display: grid; grid-template-columns: 232px 1fr; min-height: 100vh; background: var(--bg); }
+.shell__nav { background: var(--card); border-right: 1px solid var(--line); padding: 16px 10px; }
+.shell__view { padding: 24px; }
+.nav-group-label { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); margin: 16px 10px 6px; }
+.nav-btn { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 9px 10px; border-radius: 8px; color: var(--ink); font-size: 13px; cursor: pointer; }
+.nav-btn:hover { background: var(--accent-soft); }
+.nav-btn--active { background: var(--accent-soft); color: var(--accent-dark); font-weight: 600; }

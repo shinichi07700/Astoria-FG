@@ -1,7 +1,7 @@
 # Astoria Platform Stack Design
 
 Date: 2026-11-11
-Status: Agreed 2026-11-11 — topology Option B (separate apps) confirmed by user
+Status: Superseded 2026-12-07 by `2026-12-07-astoria-mes-rewrite-stack-refresh-design.md` for the MES-rewrite and automation decisions; HR-eval/HRIS decisions carry forward unchanged.
 Scope: Astoria MES (this repo) + upcoming Astoria HR-eval + future Astoria HRIS
 
 ## Context
