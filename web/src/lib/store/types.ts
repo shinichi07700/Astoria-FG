@@ -335,6 +335,187 @@ export interface Staging {
   note: string;
 }
 
+export type ClearanceType = "FR-QA-21" | "FR-QA-22" | "FR-QA-23";
+export interface ClearanceCheck { item: string; ok: boolean; note: string }
+export interface LineClearance {
+  id: string;
+  clearanceNo: string;
+  clearanceType: ClearanceType;
+  woType: "Bulk" | "Pack";
+  woId: string;
+  woRef: string;
+  campaignNo: string;
+  checklist: ClearanceCheck[];
+  status: string;
+  qcSigner: string;
+  qcTime: string;
+  note: string;
+}
+
+export type IpcType = "FR-QA-25" | "FR-QC-05" | "PROCESS";
+export interface IpcCheck { param: string; value: number; unit: string; min: number | ""; max: number | ""; pass?: boolean }
+export interface IpcRecord {
+  id: string;
+  ipcNo: string;
+  ipcType: IpcType;
+  woId: string;
+  woRef: string;
+  campaignNo: string;
+  fgId: string;
+  checks: IpcCheck[];
+  result: "Pass" | "Fail";
+  inspector: string;
+  recordedAt: string;
+  note: string;
+}
+
+export interface WoBulkPhase {
+  id: string;
+  woId: string;
+  phaseNo: number;
+  phaseName: string;
+  materialCode: string;
+  materialName: string;
+  theoreticalKg: number;
+  actualKg: number;
+  vessel: string;
+  homogenizerHz: number;
+  temperatureC: number;
+  startedAt: string;
+  endedAt: string;
+  operator: string;
+  note: string;
+}
+
+export interface BtipTransfer {
+  id: string;
+  transferNo: string;
+  woId: string;
+  campaignNo: string;
+  fromVessel: string;
+  toHopper: string;
+  bulkCode: string;
+  qty: number;
+  uom: string;
+  transferredBy: string;
+  qaBy: string;
+  transferredAt: string;
+  status: string;
+  note: string;
+}
+
+export interface WorkOrderPack {
+  id: string;
+  woNo: string;
+  campaignNo: string;
+  soId: string;
+  fgId: string;
+  bulkWoId: string;
+  bulkCode: string;
+  status: string;
+  theoreticalOutput: number;
+  rejects: number;
+  actualYield: number;
+  outputUnit: string;
+  laborHours: number;
+  machineHours: number;
+  rendemenPct: number;
+  varianceRemark: string;
+  startedAt: string;
+  doneAt: string;
+  note: string;
+}
+
+export interface Release {
+  id: string;
+  releaseNo: string;
+  woPackId: string;
+  fgId: string;
+  campaignNo: string;
+  batchLot: string;
+  disposition: string;
+  qaCopy: string;
+  qcCopy: string;
+  signer: string;
+  releasedAt: string;
+  note: string;
+}
+
+export interface BackflushPick { lotNo: string; lotId: string; qty: number }
+export interface BackflushLine {
+  materialCode: string;
+  materialName: string;
+  section: string;
+  required: number;
+  dispensed: number;
+  toIssue: number;
+  uom: string;
+  issued?: number;
+  short?: number;
+  picks?: BackflushPick[];
+}
+
+export interface FgReceipt {
+  id: string;
+  receiptNo: string;
+  woPackId: string;
+  releaseId: string;
+  fgId: string;
+  kodeFg: string;
+  batchLot: string;
+  campaignNo: string;
+  qty: number;
+  qtyOnHand: number;
+  uom: string;
+  expiry: string;
+  producedAt: string;
+  receivedAt: string;
+  receivedBy: string;
+  backflush: BackflushLine[];
+  note: string;
+}
+
+export interface FgTxn {
+  id: string;
+  txnType: "RECEIPT" | "ISSUE" | "ADJUST";
+  fgId: string;
+  kodeFg: string;
+  fgReceiptId: string;
+  doId: string;
+  qty: number;
+  uom: string;
+  refType: string;
+  refId: string;
+  note: string;
+  txnAt: string;
+}
+
+export interface DeliveryOrder {
+  id: string;
+  sjNo: string;
+  soId: string;
+  customerId: string;
+  customerName: string;
+  fgId: string;
+  kodeFg: string;
+  vehicle: string;
+  driver: string;
+  status: string;
+  deliveredAt: string;
+  note: string;
+}
+
+export interface DeliveryLine {
+  id: string;
+  doId: string;
+  fgReceiptId: string;
+  batchLot: string;
+  kodeFg: string;
+  qty: number;
+  uom: string;
+  note: string;
+}
+
 export interface SimLine {
   section: string;
   materialCode: string;
@@ -404,6 +585,16 @@ export interface Db {
   inventoryLots: InventoryLot[];
   inventoryTxns: InventoryTxn[];
   stagings: Staging[];
+  lineClearances: LineClearance[];
+  ipcRecords: IpcRecord[];
+  woBulkPhases: WoBulkPhase[];
+  btipTransfers: BtipTransfer[];
+  workOrdersPack: WorkOrderPack[];
+  releases: Release[];
+  fgReceipts: FgReceipt[];
+  fgTxns: FgTxn[];
+  deliveryOrders: DeliveryOrder[];
+  deliveryLines: DeliveryLine[];
   sims: SimRecord[];
   requests: RequestDoc[];
   audit: AuditEntry[];

@@ -312,6 +312,172 @@ function payloadFrom(r: Row): Row {
   return { ...payload, id: str(payload.id) || str(r.id) };
 }
 
+/* ---- migration 005: QA gates + production execution ---- */
+function lcRow(c: Row): Row {
+  return {
+    id: c.id, clearance_no: str(c.clearanceNo), clearance_type: str(c.clearanceType) || "FR-QA-21",
+    wo_type: str(c.woType) || "Bulk", wo_id: str(c.woId), wo_ref: str(c.woRef), campaign_no: str(c.campaignNo),
+    checklist: arr(c.checklist), status: str(c.status) || "Open",
+    qc_signer: str(c.qcSigner), qc_time: str(c.qcTime), note: str(c.note),
+  };
+}
+function lcFrom(r: Row): Row {
+  return {
+    id: r.id, clearanceNo: str(r.clearance_no), clearanceType: str(r.clearance_type) || "FR-QA-21",
+    woType: str(r.wo_type) || "Bulk", woId: str(r.wo_id), woRef: str(r.wo_ref), campaignNo: str(r.campaign_no),
+    checklist: arr(r.checklist), status: str(r.status) || "Open",
+    qcSigner: str(r.qc_signer), qcTime: str(r.qc_time), note: str(r.note),
+  };
+}
+function ipcRow(p: Row): Row {
+  return {
+    id: p.id, ipc_no: str(p.ipcNo), ipc_type: str(p.ipcType) || "FR-QA-25",
+    wo_id: str(p.woId), wo_ref: str(p.woRef), campaign_no: str(p.campaignNo), fg_id: nullable(p.fgId),
+    checks: arr(p.checks), result: str(p.result) || "Pass", inspector: str(p.inspector),
+    recorded_at: str(p.recordedAt), note: str(p.note),
+  };
+}
+function ipcFrom(r: Row): Row {
+  return {
+    id: r.id, ipcNo: str(r.ipc_no), ipcType: str(r.ipc_type) || "FR-QA-25",
+    woId: str(r.wo_id), woRef: str(r.wo_ref), campaignNo: str(r.campaign_no), fgId: str(r.fg_id),
+    checks: arr(r.checks), result: str(r.result) || "Pass", inspector: str(r.inspector),
+    recordedAt: str(r.recorded_at), note: str(r.note),
+  };
+}
+function phaseRow(p: Row): Row {
+  return {
+    id: p.id, wo_id: nullable(p.woId), phase_no: num(p.phaseNo) || 1, phase_name: str(p.phaseName),
+    material_code: str(p.materialCode), material_name: str(p.materialName),
+    theoretical_kg: num(p.theoreticalKg), actual_kg: num(p.actualKg),
+    vessel: str(p.vessel), homogenizer_hz: num(p.homogenizerHz), temperature_c: num(p.temperatureC),
+    started_at: str(p.startedAt), ended_at: str(p.endedAt), operator: str(p.operator), note: str(p.note),
+  };
+}
+function phaseFrom(r: Row): Row {
+  return {
+    id: r.id, woId: str(r.wo_id), phaseNo: num(r.phase_no) || 1, phaseName: str(r.phase_name),
+    materialCode: str(r.material_code), materialName: str(r.material_name),
+    theoreticalKg: num(r.theoretical_kg), actualKg: num(r.actual_kg),
+    vessel: str(r.vessel), homogenizerHz: num(r.homogenizer_hz), temperatureC: num(r.temperature_c),
+    startedAt: str(r.started_at), endedAt: str(r.ended_at), operator: str(r.operator), note: str(r.note),
+  };
+}
+function btipRow(b: Row): Row {
+  return {
+    id: b.id, transfer_no: str(b.transferNo), wo_id: nullable(b.woId), campaign_no: str(b.campaignNo),
+    from_vessel: str(b.fromVessel), to_hopper: str(b.toHopper), bulk_code: str(b.bulkCode),
+    qty: num(b.qty), uom: str(b.uom) || "Kg", transferred_by: str(b.transferredBy), qa_by: str(b.qaBy),
+    transferred_at: str(b.transferredAt), status: str(b.status) || "Draft", note: str(b.note),
+  };
+}
+function btipFrom(r: Row): Row {
+  return {
+    id: r.id, transferNo: str(r.transfer_no), woId: str(r.wo_id), campaignNo: str(r.campaign_no),
+    fromVessel: str(r.from_vessel), toHopper: str(r.to_hopper), bulkCode: str(r.bulk_code),
+    qty: num(r.qty), uom: str(r.uom) || "Kg", transferredBy: str(r.transferred_by), qaBy: str(r.qa_by),
+    transferredAt: str(r.transferred_at), status: str(r.status) || "Draft", note: str(r.note),
+  };
+}
+function wopRow(w: Row): Row {
+  return {
+    id: w.id, wo_no: str(w.woNo), campaign_no: str(w.campaignNo), so_id: nullable(w.soId),
+    fg_id: nullable(w.fgId), bulk_wo_id: nullable(w.bulkWoId), bulk_code: str(w.bulkCode),
+    status: str(w.status) || "Planned", theoretical_output: num(w.theoreticalOutput),
+    rejects: num(w.rejects), actual_yield: num(w.actualYield), output_unit: str(w.outputUnit) || "pcs",
+    labor_hours: num(w.laborHours), machine_hours: num(w.machineHours),
+    rendemen_pct: num(w.rendemenPct), variance_remark: str(w.varianceRemark),
+    started_at: str(w.startedAt), done_at: str(w.doneAt), note: str(w.note),
+  };
+}
+function wopFrom(r: Row): Row {
+  return {
+    id: r.id, woNo: str(r.wo_no), campaignNo: str(r.campaign_no), soId: str(r.so_id),
+    fgId: str(r.fg_id), bulkWoId: str(r.bulk_wo_id), bulkCode: str(r.bulk_code),
+    status: str(r.status) || "Planned", theoreticalOutput: num(r.theoretical_output),
+    rejects: num(r.rejects), actualYield: num(r.actual_yield), outputUnit: str(r.output_unit) || "pcs",
+    laborHours: num(r.labor_hours), machineHours: num(r.machine_hours),
+    rendemenPct: num(r.rendemen_pct), varianceRemark: str(r.variance_remark),
+    startedAt: str(r.started_at), doneAt: str(r.done_at), note: str(r.note),
+  };
+}
+function relRow(x: Row): Row {
+  return {
+    id: x.id, release_no: str(x.releaseNo), wo_pack_id: nullable(x.woPackId), fg_id: nullable(x.fgId),
+    campaign_no: str(x.campaignNo), batch_lot: str(x.batchLot), disposition: str(x.disposition) || "Pending",
+    qa_copy: str(x.qaCopy), qc_copy: str(x.qcCopy), signer: str(x.signer), released_at: str(x.releasedAt), note: str(x.note),
+  };
+}
+function relFrom(r: Row): Row {
+  return {
+    id: r.id, releaseNo: str(r.release_no), woPackId: str(r.wo_pack_id), fgId: str(r.fg_id),
+    campaignNo: str(r.campaign_no), batchLot: str(r.batch_lot), disposition: str(r.disposition) || "Pending",
+    qaCopy: str(r.qa_copy), qcCopy: str(r.qc_copy), signer: str(r.signer), releasedAt: str(r.released_at), note: str(r.note),
+  };
+}
+
+/* ---- migration 006: FG receipt / FG ledger / delivery order / line ---- */
+function fgrRow(r: Row): Row {
+  return {
+    id: r.id, receipt_no: str(r.receiptNo), wo_pack_id: nullable(r.woPackId), release_id: nullable(r.releaseId),
+    fg_id: nullable(r.fgId), kode_fg: str(r.kodeFg), batch_lot: str(r.batchLot), campaign_no: str(r.campaignNo),
+    qty: num(r.qty), qty_on_hand: num(r.qtyOnHand), uom: str(r.uom) || "pcs",
+    expiry: nullable(r.expiry), produced_at: str(r.producedAt), received_at: nullable(r.receivedAt),
+    received_by: str(r.receivedBy), backflush: arr(r.backflush), note: str(r.note),
+  };
+}
+function fgrFrom(r: Row): Row {
+  return {
+    id: r.id, receiptNo: str(r.receipt_no), woPackId: str(r.wo_pack_id), releaseId: str(r.release_id),
+    fgId: str(r.fg_id), kodeFg: str(r.kode_fg), batchLot: str(r.batch_lot), campaignNo: str(r.campaign_no),
+    qty: num(r.qty), qtyOnHand: num(r.qty_on_hand), uom: str(r.uom) || "pcs",
+    expiry: str(r.expiry), producedAt: str(r.produced_at), receivedAt: str(r.received_at),
+    receivedBy: str(r.received_by), backflush: arr(r.backflush), note: str(r.note),
+  };
+}
+function fgtRow(t: Row): Row {
+  return {
+    id: t.id, txn_type: str(t.txnType) || "RECEIPT", fg_id: nullable(t.fgId), kode_fg: str(t.kodeFg),
+    fg_receipt_id: nullable(t.fgReceiptId), do_id: nullable(t.doId), qty: num(t.qty), uom: str(t.uom) || "pcs",
+    ref_type: str(t.refType), ref_id: str(t.refId), note: str(t.note), txn_at: str(t.txnAt),
+  };
+}
+function fgtFrom(r: Row): Row {
+  return {
+    id: r.id, txnType: str(r.txn_type) || "RECEIPT", fgId: str(r.fg_id), kodeFg: str(r.kode_fg),
+    fgReceiptId: str(r.fg_receipt_id), doId: str(r.do_id), qty: num(r.qty), uom: str(r.uom) || "pcs",
+    refType: str(r.ref_type), refId: str(r.ref_id), note: str(r.note), txnAt: str(r.txn_at),
+  };
+}
+function doRow(d: Row): Row {
+  return {
+    id: d.id, sj_no: str(d.sjNo), so_id: nullable(d.soId), customer_id: nullable(d.customerId),
+    customer_name: str(d.customerName), fg_id: nullable(d.fgId), kode_fg: str(d.kodeFg),
+    vehicle: str(d.vehicle), driver: str(d.driver), status: str(d.status) || "Open",
+    delivered_at: str(d.deliveredAt), note: str(d.note),
+  };
+}
+function doFrom(r: Row): Row {
+  return {
+    id: r.id, sjNo: str(r.sj_no), soId: str(r.so_id), customerId: str(r.customer_id),
+    customerName: str(r.customer_name), fgId: str(r.fg_id), kodeFg: str(r.kode_fg),
+    vehicle: str(r.vehicle), driver: str(r.driver), status: str(r.status) || "Open",
+    deliveredAt: str(r.delivered_at), note: str(r.note),
+  };
+}
+function dlRow(l: Row): Row {
+  return {
+    id: l.id, do_id: nullable(l.doId), fg_receipt_id: nullable(l.fgReceiptId), batch_lot: str(l.batchLot),
+    kode_fg: str(l.kodeFg), qty: num(l.qty), uom: str(l.uom) || "pcs", note: str(l.note),
+  };
+}
+function dlFrom(r: Row): Row {
+  return {
+    id: r.id, doId: str(r.do_id), fgReceiptId: str(r.fg_receipt_id), batchLot: str(r.batch_lot),
+    kodeFg: str(r.kode_fg), qty: num(r.qty), uom: str(r.uom) || "pcs", note: str(r.note),
+  };
+}
+
 export const TABLES: StoreTable[] = [
   { name: "m_supplier", pk: "id", key: "id", store: "suppliers",
     toRow: (r) => ({ id: r.id, name: str(r.name), address: str(r.address), pic: str(r.pic), contact: str(r.contact), terms: str(r.terms), category: str(r.category) }),
@@ -358,6 +524,16 @@ export const TABLES: StoreTable[] = [
   { name: "t_inventory_lot", pk: "id", key: "id", store: "inventoryLots", toRow: (r) => lotRow(r), fromRow: lotFrom },
   { name: "t_inventory_txn", pk: "id", key: "id", store: "inventoryTxns", toRow: (r) => txnRow(r), fromRow: txnFrom },
   { name: "t_staging", pk: "id", key: "id", store: "stagings", toRow: (r) => stgRow(r), fromRow: stgFrom },
+  { name: "t_line_clearance", pk: "id", key: "id", store: "lineClearances", toRow: (r) => lcRow(r), fromRow: lcFrom },
+  { name: "t_ipc_record", pk: "id", key: "id", store: "ipcRecords", toRow: (r) => ipcRow(r), fromRow: ipcFrom },
+  { name: "t_wo_bulk_phase", pk: "id", key: "id", store: "woBulkPhases", toRow: (r) => phaseRow(r), fromRow: phaseFrom },
+  { name: "t_btip_transfer", pk: "id", key: "id", store: "btipTransfers", toRow: (r) => btipRow(r), fromRow: btipFrom },
+  { name: "t_work_order_pack", pk: "id", key: "id", store: "workOrdersPack", toRow: (r) => wopRow(r), fromRow: wopFrom },
+  { name: "t_release", pk: "id", key: "id", store: "releases", toRow: (r) => relRow(r), fromRow: relFrom },
+  { name: "t_fg_receipt", pk: "id", key: "id", store: "fgReceipts", toRow: (r) => fgrRow(r), fromRow: fgrFrom },
+  { name: "t_delivery_order", pk: "id", key: "id", store: "deliveryOrders", toRow: (r) => doRow(r), fromRow: doFrom },
+  { name: "t_delivery_line", pk: "id", key: "id", store: "deliveryLines", toRow: (r) => dlRow(r), fromRow: dlFrom },
+  { name: "t_fg_txn", pk: "id", key: "id", store: "fgTxns", toRow: (r) => fgtRow(r), fromRow: fgtFrom },
   { name: "sims", pk: "id", key: "id", store: "sims",
     toRow: (r) => ({ id: r.id, no_sim: str(r.noSim), payload: r }),
     fromRow: payloadFrom },

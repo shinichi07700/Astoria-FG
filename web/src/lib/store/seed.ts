@@ -151,6 +151,9 @@ export function seed(): Db {
     suppliers: [], formulaLab: [], formulaStab: [], formulaMachine: [],
     salesOrders: [], purchaseReqs: [], calloffs: [], workOrdersBulk: [],
     purchaseOrders: [], inventoryLots: [], inventoryTxns: [], stagings: [],
+    lineClearances: [], ipcRecords: [], woBulkPhases: [], btipTransfers: [],
+    workOrdersPack: [], releases: [], fgReceipts: [], fgTxns: [],
+    deliveryOrders: [], deliveryLines: [],
     sims: [], requests: [],
     audit: [{
       ts: "2026-07-15 09:12:00", user: "regulatory@astoriaprima.co.id", role: "Regulatory",
