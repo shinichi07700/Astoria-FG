@@ -6,8 +6,8 @@ import {
   SEQ_KEYS,
   type AuditEntry, type Bom, type Brand, type Calloff, type Customer, type Db, type Fg,
   type Formula, type FormulaLab, type FormulaMachine, type FormulaStab,
-  type InventoryTxn, type Material,
-  type Meta, type Mixer, type Packaging, type PurchaseReq, type RequestDoc,
+  type InventoryLot, type InventoryTxn, type Material,
+  type Meta, type Mixer, type Packaging, type PurchaseOrder, type PurchaseReq, type RequestDoc,
   type SalesOrder, type SimRecord, type Supplier, type WorkOrderBulk,
 } from "./types";
 
@@ -48,6 +48,27 @@ export interface PpicRunResult {
   calloffCount: number;
   woCount: number;
   purged: number;
+}
+
+export interface PoCreateOpts {
+  supplier?: string;
+  supplierId?: string;
+  eta?: string;
+  leadDays?: number;
+  prices?: Record<string, number>;
+  note?: string;
+  date?: string;
+}
+
+export interface ReceivePoData {
+  qty: number;
+  lotNo?: string;
+  receivedAt?: string;
+  expiry?: string;
+  coaRef?: string;
+  halalRef?: string;
+  msdsRef?: string;
+  note?: string;
 }
 
 function emptySeq(): Record<string, number> {
@@ -529,6 +550,78 @@ export function createStore(opts: {
     if (m) sync?.mark("materials", m.code);
     return rec;
   }
+  /* ---------- purchase order (FR-PP-14) ---------- */
+  function poById(id: string): PurchaseOrder | null {
+    return db.purchaseOrders.find((x) => String(x.id) === String(id)) ?? null;
+  }
+  function createPoFromPr(prIds: string[], opts: PoCreateOpts = {}): { poNo: string; count: number } {
+    const date = opts.date || Engine.todayISO();
+    const mm = matMap();
+    const poNo = Engine.noRequest("PO", nextSeq("po"), date);
+    let count = 0;
+    prIds.forEach((pid) => {
+      const pr = db.purchaseReqs.find((r) => String(r.id) === String(pid));
+      if (!pr) return;
+      const m = mm[pr.materialCode] ?? null;
+      const rec: PurchaseOrder = {
+        id: uid("PO"), poNo, prId: pr.id,
+        supplier: opts.supplier || pr.supplier || m?.supplier || "",
+        supplierId: opts.supplierId || pr.supplierId || m?.supplierId || "",
+        materialCode: pr.materialCode, materialName: pr.materialName || m?.name || "",
+        qty: Number(pr.qty) || 0, receivedQty: 0,
+        unitPrice: Number((opts.prices || {})[pr.id]) || 0,
+        unit: pr.unit || m?.unit || "",
+        leadDays: Number(opts.leadDays != null ? opts.leadDays : (m?.leadDays ?? 0)) || 0,
+        eta: opts.eta || "", status: "Open", note: opts.note || "",
+      };
+      db.purchaseOrders.unshift(rec);
+      sync?.mark("t_purchase_order", rec.id);
+      if (pr.status === "Open") { pr.status = "Ordered"; sync?.mark("t_purchase_req", pr.id); }
+      count += 1;
+    });
+    audit("CREATE", "Purchase Order",
+      `${poNo} - ${count} line(s)${opts.supplier ? " from " + opts.supplier : ""}`);
+    save();
+    return { poNo, count };
+  }
+  function savePurchaseOrder(rec: PurchaseOrder, isNew: boolean, oldId?: string | null): PurchaseOrder {
+    replaceRow(db.purchaseOrders, "id", oldId || rec.id, rec, false);
+    audit(isNew ? "CREATE" : "UPDATE", "Purchase Order",
+      `${rec.poNo} - ${rec.materialCode} x ${Engine.fmtNum(rec.qty, 2)} [${rec.status}]`);
+    if (!isNew && oldId && oldId !== rec.id) sync?.mark("t_purchase_order", oldId, "delete");
+    sync?.mark("t_purchase_order", rec.id);
+    save();
+    return rec;
+  }
+  function receivePoLine(poId: string, data: ReceivePoData): InventoryLot | null {
+    const po = poById(poId);
+    if (!po) return null;
+    const qty = Number(data.qty) || 0;
+    if (qty <= 0) return null;
+    const mm = matMap()[po.materialCode] ?? null;
+    const lot: InventoryLot = {
+      id: uid("LOT"), lotNo: data.lotNo || "", materialCode: po.materialCode,
+      materialName: po.materialName || mm?.name || "", poId: po.id,
+      qty, qtyReceived: qty, uom: po.unit || mm?.unit || "",
+      receivedAt: data.receivedAt || Engine.todayISO(),
+      coaRef: data.coaRef || "", halalRef: data.halalRef || "", msdsRef: data.msdsRef || "",
+      expiry: data.expiry || "", status: "Quarantine", note: data.note || "",
+    };
+    db.inventoryLots.unshift(lot);
+    sync?.mark("t_inventory_lot", lot.id);
+    postTxn({
+      txnType: "RECEIPT", materialCode: po.materialCode, materialName: lot.materialName,
+      lotId: lot.id, qty, uom: lot.uom, refType: "PO", refId: po.id,
+      note: `Receipt ${po.poNo}${lot.lotNo ? " lot " + lot.lotNo : ""}`,
+    });
+    po.receivedQty = Engine.round4((Number(po.receivedQty) || 0) + qty);
+    po.status = po.receivedQty >= (Number(po.qty) || 0) ? "Closed" : "Partial";
+    sync?.mark("t_purchase_order", po.id);
+    audit("RECEIPT", "Inventory Lot",
+      `${po.materialCode} + ${Engine.fmtNum(qty, 2)} ${lot.uom} (${lot.lotNo || "no lot"}) against ${po.poNo} - Quarantine`);
+    save();
+    return lot;
+  }
   /* ---------- Simulation & request documents ---------- */
   function saveSim(rec: SimRecord): void {
     db.sims.unshift(rec);
@@ -635,6 +728,7 @@ export function createStore(opts: {
     saveBOM, deleteBOM,
     soById, saveSalesOrder, transitionSO, deleteSalesOrder, savePpicRun,
     txnById, sohOf, openingOf, allocatedOf, availableOf, ledgerFor, postTxn,
+    poById, createPoFromPr, savePurchaseOrder, receivePoLine,
     saveSim, saveRequest,
     exportMasterCSV: exportMasterCsv, exportCrosswalkCSV: exportCrosswalkCsv,
   };
