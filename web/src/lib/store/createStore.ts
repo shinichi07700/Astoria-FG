@@ -5,7 +5,8 @@ import { exportCrosswalkCSV, exportMasterCSV } from "./csv";
 import {
   SEQ_KEYS,
   type AuditEntry, type BackflushLine, type Bom, type Brand, type BtipTransfer, type Calloff,
-  type ClearanceCheck, type ClearanceType, type Customer, type Db, type Fg, type FgReceipt, type FgTxn,
+  type ClearanceCheck, type ClearanceType, type Customer, type Db, type DeliveryLine, type DeliveryOrder,
+  type Fg, type FgReceipt, type FgTxn,
   type Formula, type FormulaLab, type FormulaMachine, type FormulaStab,
   type InventoryLot, type InventoryTxn, type IpcCheck, type IpcRecord, type IpcType, type LineClearance, type Material,
   type Meta, type Mixer, type Packaging, type PurchaseOrder, type PurchaseReq, type Release, type RequestDoc,
@@ -165,6 +166,16 @@ export interface FgReceiptInput {
 }
 
 export interface FgPickLine { fgReceiptId: string; batchLot: string; kodeFg: string; qty: number; uom: string }
+
+export interface DeliveryInput {
+  soId?: string;
+  qty?: number;
+  vehicle?: string;
+  driver?: string;
+  customerName?: string;
+  note?: string;
+  date?: string;
+}
 
 function emptySeq(): Record<string, number> {
   const seq: Record<string, number> = {};
@@ -1307,6 +1318,120 @@ export function createStore(opts: {
     save();
     return rec;
   }
+  /* ---------- delivery order / Surat Jalan (outbound) ---------- */
+  function deliveryById(id: string): DeliveryOrder | null {
+    return db.deliveryOrders.find((x) => String(x.id) === String(id)) ?? null;
+  }
+  function deliveryLinesFor(doId: string): DeliveryLine[] {
+    return db.deliveryLines.filter((l) => String(l.doId) === String(doId));
+  }
+  function deliveryQty(doId: string): number {
+    return Engine.round4(deliveryLinesFor(doId).reduce((a, l) => a + (Number(l.qty) || 0), 0));
+  }
+  function soDeliveredQty(soId: string): number {
+    const closed: Record<string, boolean> = {};
+    db.deliveryOrders.forEach((d) => { if (d.status === "Closed" && String(d.soId) === String(soId)) closed[String(d.id)] = true; });
+    return Engine.round4(db.deliveryLines.reduce(
+      (a, l) => (closed[String(l.doId)] ? a + (Number(l.qty) || 0) : a), 0));
+  }
+  function soRemainingQty(soId: string): number {
+    const so = soById(soId);
+    if (!so) return 0;
+    return Math.max(0, Engine.round4((Number(so.orderQty) || 0) - soDeliveredQty(soId)));
+  }
+  function createDeliveryOrder(inp: DeliveryInput): { do: DeliveryOrder; short: number } | { error: string } {
+    const so = soById(inp.soId ?? "");
+    if (!so) return { error: "Sales order not found" };
+    if (so.status !== "Confirmed") return { error: "Only a CONFIRMED sales order may be delivered" };
+    const qty = Number(inp.qty) || 0;
+    if (qty <= 0) return { error: "Delivery quantity must be greater than zero" };
+    const remaining = soRemainingQty(so.id);
+    if (qty > remaining) return { error: `Quantity exceeds the SO remaining ${Engine.fmtNum(remaining, 0)}` };
+    const fg = fgById(so.fgId);
+    const kodeFg = (fg && fg.kodeFG) || so.fgId || "";
+    const picked = fgPick(so.fgId, qty);
+    if (!picked.picks.length) return { error: `No finished-goods stock for ${kodeFg} - receive an Approved pack WO first` };
+    const date = inp.date || Engine.todayISO();
+    const cust = so.customerId ? customerById(so.customerId) : null;
+    const rec: DeliveryOrder = {
+      id: uid("SJ"), sjNo: Engine.noRequest("SJ", nextSeq("sj"), date),
+      soId: so.id, customerId: so.customerId || "", customerName: (cust && cust.name) || inp.customerName || "",
+      fgId: so.fgId || "", kodeFg, vehicle: inp.vehicle || "", driver: inp.driver || "",
+      status: "Open", deliveredAt: "", note: inp.note || "",
+    };
+    db.deliveryOrders.unshift(rec);
+    sync?.mark("t_delivery_order", rec.id);
+    picked.picks.forEach((p) => {
+      const line: DeliveryLine = {
+        id: uid("DL"), doId: rec.id, fgReceiptId: p.fgReceiptId, batchLot: p.batchLot || "",
+        kodeFg: p.kodeFg || kodeFg, qty: p.qty, uom: p.uom || "pcs", note: "",
+      };
+      db.deliveryLines.unshift(line);
+      sync?.mark("t_delivery_line", line.id);
+    });
+    audit("CREATE", "Delivery Order",
+      `${rec.sjNo} - ${kodeFg} x ${Engine.fmtNum(deliveryQty(rec.id), 0)} against ${so.noSo || so.id}` +
+      `${picked.short > 0 ? ` (short ${Engine.fmtNum(picked.short, 0)})` : ""}`);
+    save();
+    return { do: rec, short: picked.short };
+  }
+  function saveDeliveryOrder(rec: DeliveryOrder, isNew: boolean, oldId?: string | null): DeliveryOrder {
+    replaceRow(db.deliveryOrders, "id", oldId || rec.id, rec, false);
+    audit(isNew ? "CREATE" : "UPDATE", "Delivery Order", `${rec.sjNo} [${rec.status}]`);
+    if (!isNew && oldId && oldId !== rec.id) sync?.mark("t_delivery_order", oldId, "delete");
+    sync?.mark("t_delivery_order", rec.id);
+    save();
+    return rec;
+  }
+  function closeDeliveryOrder(id: string): boolean {
+    const d = deliveryById(id);
+    if (!d) return false;
+    const ok = createRbac(db.meta.user.role).canTransition("deliveryOrder", d.status, "Closed");
+    if (!ok) {
+      audit("DENY", "Delivery Order", `${d.sjNo} - ${d.status} \u2192 Closed not allowed`);
+      save();
+      return false;
+    }
+    deliveryLinesFor(d.id).forEach((l) => {
+      const r = fgReceiptById(l.fgReceiptId);
+      if (r) {
+        r.qtyOnHand = Engine.round4(Math.max(0, (Number(r.qtyOnHand) || 0) - (Number(l.qty) || 0)));
+        sync?.mark("t_fg_receipt", r.id);
+      }
+      postFgTxn({
+        txnType: "ISSUE", fgId: d.fgId, kodeFg: l.kodeFg || d.kodeFg, fgReceiptId: l.fgReceiptId, doId: d.id,
+        qty: -(Number(l.qty) || 0), uom: l.uom || "pcs", refType: "SJ", refId: d.id,
+        note: `Surat Jalan ${d.sjNo} batch ${l.batchLot || "-"}`,
+      });
+    });
+    d.status = "Closed";
+    d.deliveredAt = Engine.nowWIB();
+    sync?.mark("t_delivery_order", d.id);
+    audit("TRANSITION", "Delivery Order", `${d.sjNo} - Open \u2192 Closed (${Engine.fmtNum(deliveryQty(d.id), 0)} shipped)`);
+    const so = soById(d.soId);
+    if (so && so.status === "Confirmed" && soDeliveredQty(so.id) >= (Number(so.orderQty) || 0)) {
+      so.status = "Closed";
+      sync?.mark("t_sales_order", so.id);
+      audit("TRANSITION", "Sales Order", `${so.noSo} - Confirmed \u2192 Closed (fully delivered via ${d.sjNo})`);
+    }
+    save();
+    return true;
+  }
+  function voidDeliveryOrder(id: string): boolean {
+    const d = deliveryById(id);
+    if (!d || d.status !== "Open") return false;
+    const ok = createRbac(db.meta.user.role).canTransition("deliveryOrder", d.status, "Void");
+    if (!ok) {
+      audit("DENY", "Delivery Order", `${d.sjNo} - Void not allowed`);
+      save();
+      return false;
+    }
+    d.status = "Void";
+    sync?.mark("t_delivery_order", d.id);
+    audit("CANCEL", "Delivery Order", `${d.sjNo} voided - FG reservation released`);
+    save();
+    return true;
+  }
   /* ---------- Simulation & request documents ---------- */
   function saveSim(rec: SimRecord): void {
     db.sims.unshift(rec);
@@ -1425,6 +1550,8 @@ export function createStore(opts: {
     fgTxnById, fgNet, fgSoh, postFgTxn, fgLedgerFor,
     fgReceiptById, fgLotsFor, fgReservedOnReceipt, fgAvailableOnReceipt, fgPick,
     backflushRequirement, createFgReceipt, saveFgReceipt,
+    deliveryById, deliveryLinesFor, deliveryQty, soDeliveredQty, soRemainingQty,
+    createDeliveryOrder, saveDeliveryOrder, closeDeliveryOrder, voidDeliveryOrder,
     saveSim, saveRequest,
     exportMasterCSV: exportMasterCsv, exportCrosswalkCSV: exportCrosswalkCsv,
   };
