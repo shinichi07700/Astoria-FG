@@ -170,6 +170,75 @@ function bomLineRows(b: Row): Row[] {
   }));
 }
 
+function soRow(s: Row): Row {
+  return {
+    id: s.id, no_so: str(s.noSo), customer_id: nullable(s.customerId), fg_id: nullable(s.fgId),
+    kode_barang: str(s.kodeBarang), netto_per_unit: num(s.nettoPerUnit), order_qty: num(s.orderQty),
+    delivery_date: nullable(s.deliveryDate), status: str(s.status) || "Draft",
+    note: str(s.note), created_by: str(s.createdBy),
+  };
+}
+function soFrom(r: Row): Row {
+  return {
+    id: r.id, noSo: str(r.no_so), customerId: str(r.customer_id), fgId: str(r.fg_id),
+    kodeBarang: str(r.kode_barang), nettoPerUnit: num(r.netto_per_unit), orderQty: num(r.order_qty),
+    deliveryDate: str(r.delivery_date), status: str(r.status) || "Draft",
+    note: str(r.note), createdBy: str(r.created_by),
+  };
+}
+function prRow(p: Row): Row {
+  return {
+    id: p.id, req_no: str(p.reqNo), so_id: nullable(p.soId), fg_id: nullable(p.fgId),
+    material_code: str(p.materialCode), material_name: str(p.materialName),
+    qty: num(p.qty), net_qty: num(p.netQty), unit: str(p.unit), moq: num(p.moq),
+    supplier: str(p.supplier), supplier_id: nullable(p.supplierId),
+    required_by: nullable(p.requiredBy), status: str(p.status) || "Open",
+  };
+}
+function prFrom(r: Row): Row {
+  return {
+    id: r.id, reqNo: str(r.req_no), soId: str(r.so_id), fgId: str(r.fg_id),
+    materialCode: str(r.material_code), materialName: str(r.material_name),
+    qty: num(r.qty), netQty: num(r.net_qty), unit: str(r.unit), moq: num(r.moq),
+    supplier: str(r.supplier), supplierId: str(r.supplier_id),
+    requiredBy: str(r.required_by), status: str(r.status) || "Open",
+  };
+}
+function coRow(c: Row): Row {
+  return {
+    id: c.id, call_off_no: str(c.callOffNo), so_id: nullable(c.soId), fg_id: nullable(c.fgId),
+    customer_id: nullable(c.customerId), material_code: str(c.materialCode),
+    material_name: str(c.materialName), qty: num(c.qty), unit: str(c.unit),
+    required_by: nullable(c.requiredBy), status: str(c.status) || "Open",
+  };
+}
+function coFrom(r: Row): Row {
+  return {
+    id: r.id, callOffNo: str(r.call_off_no), soId: str(r.so_id), fgId: str(r.fg_id),
+    customerId: str(r.customer_id), materialCode: str(r.material_code),
+    materialName: str(r.material_name), qty: num(r.qty), unit: str(r.unit),
+    requiredBy: str(r.required_by), status: str(r.status) || "Open",
+  };
+}
+function woRow(w: Row): Row {
+  return {
+    id: w.id, wo_no: str(w.woNo), campaign_no: str(w.campaignNo), so_id: nullable(w.soId),
+    fg_id: nullable(w.fgId), bulk_code: str(w.bulkCode), mixer_id: nullable(w.mixerId),
+    batch_seq: num(w.batchSeq) || 1, planned_kg: num(w.plannedKg), status: str(w.status) || "Planned",
+  };
+}
+function woFrom(r: Row): Row {
+  return {
+    id: r.id, woNo: str(r.wo_no), campaignNo: str(r.campaign_no), soId: str(r.so_id),
+    fgId: str(r.fg_id), bulkCode: str(r.bulk_code), mixerId: str(r.mixer_id),
+    batchSeq: num(r.batch_seq) || 1, plannedKg: num(r.planned_kg), status: str(r.status) || "Planned",
+  };
+}
+function payloadFrom(r: Row): Row {
+  const payload = (r.payload && typeof r.payload === "object" ? r.payload : {}) as Row;
+  return { ...payload, id: str(payload.id) || str(r.id) };
+}
+
 export const TABLES: StoreTable[] = [
   { name: "m_supplier", pk: "id", key: "id", store: "suppliers",
     toRow: (r) => ({ id: r.id, name: str(r.name), address: str(r.address), pic: str(r.pic), contact: str(r.contact), terms: str(r.terms), category: str(r.category) }),
@@ -208,6 +277,16 @@ export const TABLES: StoreTable[] = [
           })) as never;
       });
     } },
+  { name: "t_sales_order", pk: "id", key: "id", store: "salesOrders", toRow: (r) => soRow(r), fromRow: soFrom },
+  { name: "t_purchase_req", pk: "id", key: "id", store: "purchaseReqs", toRow: (r) => prRow(r), fromRow: prFrom },
+  { name: "t_calloff", pk: "id", key: "id", store: "calloffs", toRow: (r) => coRow(r), fromRow: coFrom },
+  { name: "t_work_order_bulk", pk: "id", key: "id", store: "workOrdersBulk", toRow: (r) => woRow(r), fromRow: woFrom },
+  { name: "sims", pk: "id", key: "id", store: "sims",
+    toRow: (r) => ({ id: r.id, no_sim: str(r.noSim), payload: r }),
+    fromRow: payloadFrom },
+  { name: "requests", pk: "id", key: "id", store: "requests",
+    toRow: (r) => ({ id: r.id, type: str(r.type), no_doc: str(r.noDoc), payload: r }),
+    fromRow: payloadFrom },
 ];
 
 export function rowsForStore(db: Db, store: string, keys: string[]): Row[] {
