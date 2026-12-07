@@ -1,0 +1,150 @@
+import { useState } from "react";
+import { Engine } from "../../lib/engine";
+import type { Formula, FormulaLab, FormulaMachine, FormulaStab, FormulaLine } from "../../lib/store/types";
+import { useDb, useStore } from "../../store/StoreProvider";
+import {
+  Btn, ComboBox, Field, Modal, Select, TextArea, TextInput, useToast,
+} from "../../ui/primitives";
+import { emptyLab, emptyMachine, emptyStab, sumPct } from "./helpers";
+import { LabPane } from "./panes/LabPane";
+import { StabPane } from "./panes/StabPane";
+import { MachinePane } from "./panes/MachinePane";
+
+type Tab = "comp" | "lab" | "stab" | "machine";
+
+const RM_CATS = /^(RM|PREMIX)/;
+
+export function FormulaEditor({ row, isNew, onClose }: { row: Formula; isNew: boolean; onClose(): void }) {
+  const db = useDb();
+  const store = useStore();
+  const toast = useToast();
+  const [tab, setTab] = useState<Tab>("comp");
+  const [formula, setFormula] = useState<Formula>(() => ({
+    ...row,
+    lines: row.lines.map((l) => ({ ...l })),
+    specialHandling: row.specialHandling.map((s) => ({ ...s })),
+  }));
+  const [lab, setLab] = useState<FormulaLab>(() => db.formulaLab.find((r) => r.id === row.id) ?? emptyLab(row.id));
+  const [stab, setStab] = useState<FormulaStab>(() => db.formulaStab.find((r) => r.id === row.id) ?? emptyStab(row.id));
+  const [machine, setMachine] = useState<FormulaMachine>(() => db.formulaMachine.find((r) => r.id === row.id) ?? emptyMachine(row.id));
+
+  const materialOpts: [string, string][] = db.materials
+    .filter((m) => RM_CATS.test(m.category) && m.category !== "RM-EXT-SAMPLE")
+    .map((m) => [m.code, `${m.code} — ${m.name}`]);
+  const total = sumPct(formula.lines);
+  const balanced = Math.abs(total - 100) < 0.01;
+  const hasLab = lab.specs.length > 0 || !!lab.expiry;
+  const hasStab = stab.obs.length > 0 || !!stab.protocol;
+  const hasMachine = machine.phases.length > 0;
+
+  function patchLine(i: number, patch: Partial<FormulaLine>) {
+    setFormula({ ...formula, lines: formula.lines.map((l, j) => j === i ? { ...l, ...patch } : l) });
+  }
+  function addLine() {
+    setFormula({ ...formula, lines: [...formula.lines, { materialCode: "", pct: 0, note: "" }] });
+  }
+  function removeLine(i: number) {
+    setFormula({ ...formula, lines: formula.lines.filter((_, j) => j !== i) });
+  }
+
+  function save() {
+    const id = formula.id.trim();
+    if (!id) return toast("Formula code is required", "err");
+    if (!(Number(formula.bj) > 0)) return toast("BJ must be greater than 0", "err");
+    if (isNew && db.formulas.some((f) => f.id === id)) return toast("Formula code already exists", "err");
+    if (formula.lines.some((l) => !l.materialCode)) return toast("Every composition line needs a material", "err");
+    const stamp = { status: "Draft", updated: Engine.todayISO(), by: db.meta.user.name };
+    const clean: Formula = {
+      ...formula, id,
+      lines: formula.lines.map((l) => ({ ...l, pct: Number(l.pct) || 0 })),
+      bj: Number(formula.bj) || 1,
+    };
+    const hadLab = db.formulaLab.some((r) => r.id === row.id);
+    const hadStab = db.formulaStab.some((r) => r.id === row.id);
+    const hadMachine = db.formulaMachine.some((r) => r.id === row.id);
+    store.saveMaster("formula", clean, isNew, isNew ? null : row.id);
+    if (!isNew || hasLab) store.saveMaster("formulaLab", { ...lab, id, ...stamp }, !hadLab, id);
+    if (!isNew || hasStab) store.saveMaster("formulaStab", { ...stab, id, ...stamp }, !hadStab, id);
+    if (!isNew || hasMachine) store.saveMaster("formulaMachine", { ...machine, id, ...stamp }, !hadMachine, id);
+    toast("Formula saved as Draft", "ok");
+    onClose();
+  }
+
+  return (
+    <Modal wide title={isNew ? "New formula (FFS)" : `Edit formula ${row.id}`} onClose={onClose}
+      actions={[{ label: "Save all", cls: "primary", onClick: save }]}>
+      <div className="btn-row" style={{ marginBottom: 10 }}>
+        <Btn onClick={() => setTab("comp")}>{tab === "comp" ? "▸ " : ""}Composition</Btn>
+        <Btn onClick={() => setTab("lab")}>{hasLab ? "✓ " : "— "}Lab specification</Btn>
+        <Btn onClick={() => setTab("stab")}>{hasStab ? "✓ " : "— "}Stability</Btn>
+        <Btn onClick={() => setTab("machine")}>{hasMachine ? "✓ " : "— "}Machine setup</Btn>
+      </div>
+
+      {tab === "comp" && (
+        <>
+          <div className="form-grid">
+            <Field label="Formula code (FFS)"
+              hint={isNew ? "Becomes the FFS mirror on new F/G rows" : "Changing the code breaks existing F/G links — use a revision formula instead"}>
+              <TextInput value={formula.id} disabled={!isNew} onChange={(e) => setFormula({ ...formula, id: e.target.value })} />
+            </Field>
+            <Field label="Customer">
+              <Select value={formula.customerId} onChange={(v) => setFormula({ ...formula, customerId: v })}
+                options={[["", "— all customers —"], ...db.customers.map((c) => [c.id, c.name] as [string, string])]} />
+            </Field>
+            <Field label="PDR number"><TextInput value={formula.pdrNo} onChange={(e) => setFormula({ ...formula, pdrNo: e.target.value })} /></Field>
+            <Field label="Product name"><TextInput value={formula.productName} onChange={(e) => setFormula({ ...formula, productName: e.target.value })} /></Field>
+            <Field label="Variant"><TextInput value={formula.variant} onChange={(e) => setFormula({ ...formula, variant: e.target.value })} /></Field>
+            <Field label="Category">
+              <Select value={formula.kategori} onChange={(v) => setFormula({ ...formula, kategori: v })}
+                options={Object.keys(Engine.APP_MAP).map((k) => [k, `${k} (${Engine.APP_MAP[k]})`] as [string, string])} />
+            </Field>
+            <Field label="Dosage form">
+              <Select value={formula.dosageForm} onChange={(v) => setFormula({ ...formula, dosageForm: v })} options={Engine.DOSAGE_FORMS} />
+            </Field>
+            <Field label="BJ (specific gravity)">
+              <TextInput type="number" step="0.01" value={formula.bj} onChange={(e) => setFormula({ ...formula, bj: Number(e.target.value) })} />
+            </Field>
+          </div>
+
+          <h4 style={{ margin: "14px 0 6px" }}>Composition</h4>
+          {formula.lines.map((l, i) => (
+            <div key={i} style={{ display: "flex", gap: 6, marginBottom: 6, alignItems: "center" }}>
+              <div style={{ flex: 3 }}>
+                <ComboBox options={materialOpts} value={l.materialCode} onChange={(v) => patchLine(i, { materialCode: v })} />
+              </div>
+              <TextInput style={{ flex: 1 }} type="number" step="0.0001" placeholder="%" value={l.pct}
+                onChange={(e) => patchLine(i, { pct: Number(e.target.value) })} />
+              <TextInput style={{ flex: 2 }} placeholder="Note" value={l.note}
+                onChange={(e) => patchLine(i, { note: e.target.value })} />
+              <Btn onClick={() => removeLine(i)}>×</Btn>
+            </div>
+          ))}
+          <div className="btn-row">
+            <Btn onClick={addLine}>+ Add material</Btn>
+            <span className={"hint" + (balanced ? "" : " warn")}>
+              Σ {total}% {balanced ? "(balanced)" : "(should total 100%)"}
+            </span>
+          </div>
+
+          <h4 style={{ margin: "14px 0 6px" }}>Special handling</h4>
+          {formula.specialHandling.map((s, i) => (
+            <div key={i} style={{ display: "flex", gap: 6, marginBottom: 6 }}>
+              <TextInput style={{ flex: 1 }} placeholder="Material" value={s.material}
+                onChange={(e) => setFormula({ ...formula, specialHandling: formula.specialHandling.map((x, j) => j === i ? { ...x, material: e.target.value } : x) })} />
+              <TextInput style={{ flex: 2 }} placeholder="Handling" value={s.handling}
+                onChange={(e) => setFormula({ ...formula, specialHandling: formula.specialHandling.map((x, j) => j === i ? { ...x, handling: e.target.value } : x) })} />
+              <Btn onClick={() => setFormula({ ...formula, specialHandling: formula.specialHandling.filter((_, j) => j !== i) })}>×</Btn>
+            </div>
+          ))}
+          <Btn onClick={() => setFormula({ ...formula, specialHandling: [...formula.specialHandling, { material: "", handling: "" }] })}>+ Add handling note</Btn>
+
+          <Field label="Notes"><TextArea rows={2} value={formula.note} onChange={(e) => setFormula({ ...formula, note: e.target.value })} /></Field>
+        </>
+      )}
+
+      {tab === "lab" && <LabPane value={lab} onChange={setLab} />}
+      {tab === "stab" && <StabPane value={stab} onChange={setStab} />}
+      {tab === "machine" && <MachinePane value={machine} onChange={setMachine} mixers={db.mixers} />}
+    </Modal>
+  );
+}
