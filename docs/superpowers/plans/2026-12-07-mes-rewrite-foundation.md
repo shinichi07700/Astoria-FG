@@ -1960,3 +1960,4 @@ git commit -m "Web: CI checks and GitHub Pages preview at /next/"
 ## Completed
 
 - Plan 2 (Store + Master Data) complete on 2026-12-07: store port, sync mappers/transport, sync engine replace-all, master pages for F/G, materials, parties, formulas, packaging and BOM.
+- Plan 3A (Sales Order + PPIC netting + MR/PR) complete on 2026-12-07: SO lifecycle with locked commercial fields, pure netting engine with legacy golden vectors, PR/call-off/campaign WO generation with supersede, order simulation and MR/PR documents, six synced demand tables.

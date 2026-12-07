@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Engine } from "../../lib/engine";
 import type { Formula } from "../../lib/store/types";
 import { useDb, useRbac, useStore } from "../../store/StoreProvider";
@@ -21,14 +21,12 @@ export function FormulasPage() {
   const [kat, setKat] = useState("ALL");
   const [editor, setEditor] = useState<{ row: Formula; isNew: boolean } | null>(null);
 
-  const rows = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return db.formulas.filter((f) => {
-      if (kat !== "ALL" && f.kategori !== kat) return false;
-      return !needle || f.id.toLowerCase().includes(needle)
-        || f.productName.toLowerCase().includes(needle) || f.variant.toLowerCase().includes(needle);
-    }).slice().sort((a, b) => a.id.localeCompare(b.id));
-  }, [db.formulas, q, kat]);
+  const needle = q.trim().toLowerCase();
+  const rows = db.formulas.filter((f) => {
+    if (kat !== "ALL" && f.kategori !== kat) return false;
+    return !needle || f.id.toLowerCase().includes(needle)
+      || f.productName.toLowerCase().includes(needle) || f.variant.toLowerCase().includes(needle);
+  }).slice().sort((a, b) => a.id.localeCompare(b.id));
 
   const cols: Col<Formula>[] = [
     { label: "Formula code", render: (f) => <b>{f.id}</b> },

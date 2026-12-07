@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Engine } from "../../lib/engine";
 import type { Db, Fg } from "../../lib/store/types";
 import { sortFgRecentCompare } from "../../lib/store/createStore";
@@ -38,12 +38,12 @@ export function FgPage() {
   const [revP, setRevP] = useState<Fg | null>(null);
 
   const legacyCount = db.fgs.filter((f) => f.id.includes("|") && !(f.brandId && f.seq)).length;
-  const rows = useMemo(() => {
+  const rows = (() => {
     const list = db.fgs.slice().sort(sortFgRecentCompare);
     if (filter === "ALL") return list;
     if (filter === "DISCONTINUE") return list.filter((f) => f.discontinue);
     return list.filter((f) => f.status === filter && (filter !== "Aktif" || !f.discontinue));
-  }, [db.fgs, filter]);
+  })();
 
   const cols: Col<Fg>[] = [
     {

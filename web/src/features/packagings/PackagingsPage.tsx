@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Engine } from "../../lib/engine";
 import type { Packaging, PackagingLine } from "../../lib/store/types";
 import { useDb, useRbac, useStore } from "../../store/StoreProvider";
@@ -31,12 +31,10 @@ export function PackagingsPage() {
   const [draft, setDraft] = useState<Packaging | null>(null);
   const [originalId, setOriginalId] = useState<string | null>(null);
 
-  const rows = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return db.packagings.filter((p) =>
-      !needle || p.id.toLowerCase().includes(needle) || p.productName.toLowerCase().includes(needle),
-    ).slice().sort((a, b) => a.id.localeCompare(b.id));
-  }, [db.packagings, q]);
+  const needle = q.trim().toLowerCase();
+  const rows = db.packagings.filter((p) =>
+    !needle || p.id.toLowerCase().includes(needle) || p.productName.toLowerCase().includes(needle),
+  ).slice().sort((a, b) => a.id.localeCompare(b.id));
 
   const cols: Col<Packaging>[] = [
     { label: "FPS code", render: (p) => <b>{p.id}</b> },

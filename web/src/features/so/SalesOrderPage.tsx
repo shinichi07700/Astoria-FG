@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Engine } from "../../lib/engine";
 import { sortFgDescCompare } from "../../lib/store/createStore";
 import type { Calloff, Db, Fg, PurchaseReq, SalesOrder, WorkOrderBulk } from "../../lib/store/types";
@@ -31,17 +31,15 @@ export function SalesOrderPage() {
   const custName = (id: string) => (id ? db.customers.find((c) => c.id === id)?.name || id : "-");
   const fgOf = (id: string) => db.fgs.find((f) => f.id === id);
 
-  const rows = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return db.salesOrders.filter((s) => {
-      if (statusFilter && s.status !== statusFilter) return false;
-      if (!needle) return true;
-      const cust = (s.customerId ? db.customers.find((c) => c.id === s.customerId)?.name : "") || s.customerId || "-";
-      const f = s.fgId ? db.fgs.find((x) => x.id === s.fgId) : undefined;
-      const fgText = f ? `${f.kodeFG} - ${f.deskripsi || ""}` : s.fgId || "-";
-      return `${s.noSo} ${cust} ${fgText} ${s.kodeBarang}`.toLowerCase().includes(needle);
-    });
-  }, [db.salesOrders, db.customers, db.fgs, q, statusFilter]);
+  const needle = q.trim().toLowerCase();
+  const rows = db.salesOrders.filter((s) => {
+    if (statusFilter && s.status !== statusFilter) return false;
+    if (!needle) return true;
+    const cust = (s.customerId ? db.customers.find((c) => c.id === s.customerId)?.name : "") || s.customerId || "-";
+    const f = s.fgId ? db.fgs.find((x) => x.id === s.fgId) : undefined;
+    const fgText = f ? `${f.kodeFG} - ${f.deskripsi || ""}` : s.fgId || "-";
+    return `${s.noSo} ${cust} ${fgText} ${s.kodeBarang}`.toLowerCase().includes(needle);
+  });
 
   function doTransition(so: SalesOrder, to: string) {
     const message = to === "Confirmed"

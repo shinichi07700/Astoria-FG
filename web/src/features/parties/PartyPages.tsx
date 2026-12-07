@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import type { Brand, Customer, Supplier } from "../../lib/store/types";
 import { useDb, useRbac, useStore } from "../../store/StoreProvider";
 import {
@@ -37,7 +37,7 @@ export function CustomersPage() {
   const can = rbac.canEditMaster("customers");
   const [draft, setDraft] = useState<Customer | null>(null);
   const [originalId, setOriginalId] = useState<string | null>(null);
-  const sorted = useMemo(() => db.customers.slice().sort((a, b) => a.id.localeCompare(b.id)), [db.customers]);
+  const sorted = db.customers.slice().sort((a, b) => a.id.localeCompare(b.id));
 
   const cols: Col<Customer>[] = [
     { label: "Code", render: (c) => c.id },
@@ -99,7 +99,7 @@ export function BrandsPage() {
   const can = rbac.canEditMaster("brands");
   const [draft, setDraft] = useState<Brand | null>(null);
   const [originalId, setOriginalId] = useState<string | null>(null);
-  const sorted = useMemo(() => db.brands.slice().sort((a, b) => a.id.localeCompare(b.id)), [db.brands]);
+  const sorted = db.brands.slice().sort((a, b) => a.id.localeCompare(b.id));
   const custName = (id: string) => db.customers.find((c) => c.id === id)?.name ?? id;
 
   const cols: Col<Brand>[] = [
@@ -159,7 +159,7 @@ export function SuppliersPage() {
   const can = rbac.canEditMaster("suppliers");
   const [draft, setDraft] = useState<Supplier | null>(null);
   const [originalId, setOriginalId] = useState<string | null>(null);
-  const sorted = useMemo(() => db.suppliers.slice().sort((a, b) => a.id.localeCompare(b.id)), [db.suppliers]);
+  const sorted = db.suppliers.slice().sort((a, b) => a.id.localeCompare(b.id));
   const matCount = (id: string) =>
     db.materials.filter((m) => m.supplierId === id || m.supplierLinks.some((l) => l.supplierId === id)).length;
 

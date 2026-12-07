@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import type { Material, SupplierLink } from "../../lib/store/types";
 import { useDb, useRbac, useStore } from "../../store/StoreProvider";
 import {
@@ -39,12 +39,10 @@ export function MaterialsPage() {
   const [originalCode, setOriginalCode] = useState<string | null>(null);
   const supplierOpts: [string, string][] = db.suppliers.map((s) => [s.id, `${s.id} — ${s.name}`]);
 
-  const rows = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return db.materials.filter((m) =>
-      !needle || m.code.toLowerCase().includes(needle) || m.name.toLowerCase().includes(needle),
-    ).slice().sort((a, b) => a.code.localeCompare(b.code));
-  }, [db.materials, q]);
+  const needle = q.trim().toLowerCase();
+  const rows = db.materials.filter((m) =>
+    !needle || m.code.toLowerCase().includes(needle) || m.name.toLowerCase().includes(needle),
+  ).slice().sort((a, b) => a.code.localeCompare(b.code));
 
   const cols: Col<Material>[] = [
     { label: "Code", render: (m) => m.code },

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Engine } from "../../lib/engine";
 import type { Bom, BomItem, Fg } from "../../lib/store/types";
 import { useDb, useRbac, useStore } from "../../store/StoreProvider";
@@ -31,7 +31,7 @@ export function BomPage() {
   const confirm = useConfirm();
   const can = rbac.isAdmin() || rbac.canPlan() || rbac.canEditMaster("formulas");
   const [editor, setEditor] = useState<{ row: Bom; isNew: boolean } | null>(null);
-  const rows = useMemo(() => db.boms.slice().sort((a, b) => b.noBom.localeCompare(a.noBom)), [db.boms]);
+  const rows = db.boms.slice().sort((a, b) => b.noBom.localeCompare(a.noBom));
   const fgOf = (bom: Bom) => db.fgs.find((f) => f.id === bom.fgId);
 
   const cols: Col<Bom>[] = [
