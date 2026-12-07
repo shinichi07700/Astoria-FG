@@ -4,12 +4,12 @@ import { seed } from "./seed";
 import { exportCrosswalkCSV, exportMasterCSV } from "./csv";
 import {
   SEQ_KEYS,
-  type AuditEntry, type Bom, type Brand, type Calloff, type ClearanceCheck, type ClearanceType,
+  type AuditEntry, type Bom, type Brand, type BtipTransfer, type Calloff, type ClearanceCheck, type ClearanceType,
   type Customer, type Db, type Fg,
   type Formula, type FormulaLab, type FormulaMachine, type FormulaStab,
   type InventoryLot, type InventoryTxn, type IpcCheck, type IpcRecord, type IpcType, type LineClearance, type Material,
   type Meta, type Mixer, type Packaging, type PurchaseOrder, type PurchaseReq, type RequestDoc,
-  type SalesOrder, type SimRecord, type Staging, type Supplier, type WorkOrderBulk,
+  type SalesOrder, type SimRecord, type Staging, type Supplier, type WoBulkPhase, type WorkOrderBulk,
 } from "./types";
 
 export const STORE_KEY = "astoria_fg_suite_v1";
@@ -109,6 +109,21 @@ export interface IpcInput {
   fgId?: string;
   checks?: IpcCheck[];
   recordedAt?: string;
+  note?: string;
+  date?: string;
+}
+
+export interface BtipInput {
+  woId?: string;
+  campaignNo?: string;
+  fromVessel?: string;
+  toHopper?: string;
+  bulkCode?: string;
+  qty?: number;
+  uom?: string;
+  transferredBy?: string;
+  qaBy?: string;
+  transferredAt?: string;
   note?: string;
   date?: string;
 }
@@ -911,6 +926,83 @@ export function createStore(opts: {
     };
     return saveIpcRecord(rec, true, null);
   }
+  /* ---------- bulk WO execution: BMR phases + BTIP transfer ---------- */
+  function phaseById(id: string): WoBulkPhase | null {
+    return db.woBulkPhases.find((x) => String(x.id) === String(id)) ?? null;
+  }
+  function phasesFor(woId: string): WoBulkPhase[] {
+    return db.woBulkPhases
+      .filter((p) => String(p.woId) === String(woId))
+      .slice()
+      .sort((a, b) => (Number(a.phaseNo) || 0) - (Number(b.phaseNo) || 0));
+  }
+  function saveBulkPhase(rec: WoBulkPhase, isNew: boolean, oldId?: string | null): WoBulkPhase {
+    replaceRow(db.woBulkPhases, "id", oldId || rec.id, rec, false);
+    audit(isNew ? "CREATE" : "UPDATE", "BMR Phase",
+      `${rec.phaseName || rec.phaseNo} ${rec.materialCode} actual ${Engine.fmtNum(rec.actualKg, 2)} kg`);
+    if (!isNew && oldId && oldId !== rec.id) sync?.mark("t_wo_bulk_phase", oldId, "delete");
+    sync?.mark("t_wo_bulk_phase", rec.id);
+    save();
+    return rec;
+  }
+  function deleteBulkPhase(id: string): void {
+    const p = phaseById(id);
+    if (!p) return;
+    db.woBulkPhases = db.woBulkPhases.filter((x) => String(x.id) !== String(id));
+    audit("DELETE", "BMR Phase", `${p.phaseName || p.phaseNo} ${p.materialCode}`);
+    sync?.mark("t_wo_bulk_phase", id, "delete");
+    save();
+  }
+  function transitionBulkWo(id: string, status: string): boolean {
+    const wo = db.workOrdersBulk.find((w) => String(w.id) === String(id));
+    if (!wo) return false;
+    const ok = createRbac(db.meta.user.role).canTransition("workOrderBulk", wo.status, status);
+    if (!ok) {
+      audit("DENY", "Bulk WO", `${wo.woNo || id} - ${wo.status} \u2192 ${status} not allowed`);
+      save();
+      return false;
+    }
+    if (status === "InProgress" && !clearancePassed(id, "FR-QA-21")) {
+      audit("DENY", "Bulk WO", `${wo.woNo || id} - FR-QA-21 line clearance not Passed`);
+      save();
+      return false;
+    }
+    const from = wo.status;
+    wo.status = status;
+    audit("TRANSITION", "Bulk WO", `${wo.woNo || id} - ${from} \u2192 ${status}`);
+    sync?.mark("t_work_order_bulk", wo.id);
+    save();
+    return true;
+  }
+  function btipById(id: string): BtipTransfer | null {
+    return db.btipTransfers.find((x) => String(x.id) === String(id)) ?? null;
+  }
+  function createBtipTransfer(inp: BtipInput): BtipTransfer {
+    const date = inp.date || Engine.todayISO();
+    const rec: BtipTransfer = {
+      id: uid("BTIP"),
+      transferNo: `BTIP/${Engine.romanMonth(date)}/${Engine.yearOf(date)}/${Engine.pad(nextSeq("btip"), 3)}`,
+      woId: inp.woId || "", campaignNo: inp.campaignNo || "",
+      fromVessel: inp.fromVessel || "", toHopper: inp.toHopper || "",
+      bulkCode: inp.bulkCode || "", qty: Number(inp.qty) || 0, uom: inp.uom || "Kg",
+      transferredBy: inp.transferredBy || db.meta.user.email || db.meta.user.name, qaBy: inp.qaBy || "",
+      transferredAt: inp.transferredAt || Engine.nowWIB(), status: "Draft", note: inp.note || "",
+    };
+    db.btipTransfers.unshift(rec);
+    sync?.mark("t_btip_transfer", rec.id);
+    audit("CREATE", "BTIP Transfer",
+      `${rec.transferNo} ${rec.fromVessel} \u2192 ${rec.toHopper} ${Engine.fmtNum(rec.qty, 2)} ${rec.uom}`);
+    save();
+    return rec;
+  }
+  function saveBtipTransfer(rec: BtipTransfer, isNew: boolean, oldId?: string | null): BtipTransfer {
+    replaceRow(db.btipTransfers, "id", oldId || rec.id, rec, false);
+    audit(isNew ? "CREATE" : "UPDATE", "BTIP Transfer", `${rec.transferNo} [${rec.status}]`);
+    if (!isNew && oldId && oldId !== rec.id) sync?.mark("t_btip_transfer", oldId, "delete");
+    sync?.mark("t_btip_transfer", rec.id);
+    save();
+    return rec;
+  }
   /* ---------- Simulation & request documents ---------- */
   function saveSim(rec: SimRecord): void {
     db.sims.unshift(rec);
@@ -1022,6 +1114,8 @@ export function createStore(opts: {
     stagingById, createStaging, dispenseStaging, cancelStaging,
     lcById, clearancesFor, clearancePassed, createLineClearance, saveLineClearance, setClearanceStatus,
     ipcById, ipcLimit, createIpcRecord, saveIpcRecord,
+    phaseById, phasesFor, saveBulkPhase, deleteBulkPhase, transitionBulkWo,
+    btipById, createBtipTransfer, saveBtipTransfer,
     saveSim, saveRequest,
     exportMasterCSV: exportMasterCsv, exportCrosswalkCSV: exportCrosswalkCsv,
   };
