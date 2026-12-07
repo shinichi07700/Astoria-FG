@@ -30,5 +30,7 @@ export interface SyncEngineOptions {
   tables: SyncTable[];
   rowsFor(store: string, keys: string[]): Record<string, unknown>[];
   auditRows(count: number): AuditRow[];
+  allRows?(): { table: SyncTable; rows: Record<string, unknown>[] }[];
+  metaKv?(): { key: string; value: Record<string, unknown> } | null;
   debounceMs?: number;
 }

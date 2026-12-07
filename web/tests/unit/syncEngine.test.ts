@@ -126,4 +126,61 @@ describe("sync engine", () => {
     });
     expect(engine.pendingCount()).toBe(1);
   });
+
+  it("persists marks across engine instances", () => {
+    const storage = memoryStorage();
+    const { transport } = fakeTransport();
+    const a = createSyncEngine({ storage, transport, tables: [notes], rowsFor: () => [], auditRows: () => [] });
+    a.mark("notes", "N1");
+    const b = createSyncEngine({ storage, transport, tables: [notes], rowsFor: () => [], auditRows: () => [] });
+    expect(b.pendingMarks()).toEqual([{ table: "notes", key: "N1", op: "upsert" }]);
+    expect(b.pendingCount()).toBe(1);
+  });
+
+  it("pushes every table after markAll without wiping an empty cloud", async () => {
+    const { transport, calls } = fakeTransport();
+    const engine = createSyncEngine({
+      storage: memoryStorage(), transport, tables: [notes],
+      rowsFor: () => [], auditRows: () => [],
+      allRows: () => [{ table: notes, rows: [{ id: "N9", text: "all", lines: [{ id: "L9", text: "z" }] }] }],
+    });
+    engine.setCloudEmpty(true);
+    engine.markAll();
+    await engine.flush();
+    expect(calls).toEqual(["upsert:notes:1", "insert:note_lines:1"]);
+    expect(engine.pendingCount()).toBe(0);
+  });
+
+  it("wipes the cloud before a full replace when it holds rows", async () => {
+    const { transport, calls } = fakeTransport();
+    const engine = createSyncEngine({
+      storage: memoryStorage(), transport, tables: [notes],
+      rowsFor: () => [], auditRows: () => [],
+      allRows: () => [{ table: notes, rows: [{ id: "N9", text: "all", lines: [] }] }],
+    });
+    engine.setCloudEmpty(false);
+    engine.markAll();
+    await engine.flush();
+    expect(calls).toEqual([
+      "remove:note_lines:note_id=not.is.null",
+      "remove:notes:id=not.is.null",
+      "remove:meta_kv:key=not.is.null",
+      "upsert:notes:1",
+    ]);
+  });
+
+  it("upserts the meta_kv snapshot after a flush", async () => {
+    const { transport } = fakeTransport();
+    const engine = createSyncEngine({
+      storage: memoryStorage(), transport, tables: [notes],
+      rowsFor: () => [{ id: "N1", text: "a", lines: [] }],
+      auditRows: () => [],
+      metaKv: () => ({ key: "app", value: { seq: { bom: 1 }, expWarnDays: 90, company: "PT ASTORIA PRIMA" } }),
+    });
+    engine.mark("notes", "N1");
+    await engine.flush();
+    expect(transport.upsert).toHaveBeenCalledWith("meta_kv", [
+      { key: "app", value: { seq: { bom: 1 }, expWarnDays: 90, company: "PT ASTORIA PRIMA" } },
+    ]);
+  });
 });

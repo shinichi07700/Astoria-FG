@@ -216,6 +216,13 @@ export function rowsForStore(db: Db, store: string, keys: string[]): Row[] {
   const list = (db as unknown as Record<string, Row[]>)[store] ?? [];
   return list.filter((r) => keys.includes(String(r[table.key]))).map(table.toRow);
 }
+/* Unmapped records for the engine, which applies table.toRow itself. */
+export function rowsForStoreRaw(db: Db, store: string, keys: string[]): Row[] {
+  const table = TABLES.find((t) => t.store === store);
+  if (!table) return [];
+  const list = (db as unknown as Record<string, Row[]>)[store] ?? [];
+  return list.filter((r) => keys.includes(String(r[table.key])));
+}
 export function allTableRows(db: Db): { table: StoreTable; rows: Row[] }[] {
   return TABLES.map((table) => ({
     table,
