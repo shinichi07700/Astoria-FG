@@ -69,3 +69,46 @@ describe("bulk work order execution", () => {
     expect(store.btipById(b.id)?.transferNo).toBe("BTIP/XII/2026/001");
   });
 });
+
+describe("pack work orders", () => {
+  it("computes rendemen and gates packing behind FR-QA-22 and the 95-100% band", () => {
+    const store = createStore({ storage: mem() });
+    expect(store.rendemenOf(1000, 980)).toBe(98);
+
+    const wo = store.createPackWo({
+      campaignNo: "CMP-XII-2026-01", soId: "SO-1", fgId: "MSLSKLQ001A01",
+      bulkWoId: "WO-B1", bulkCode: "TO01MR03TWB", theoreticalOutput: 1000, date: "2026-12-07",
+    });
+    expect(wo.woNo).toBe("WOP/XII/2026/001");
+    expect(wo.status).toBe("Planned");
+    expect(store.transitionPackWo(wo.id, "Released")).toBe(true);
+
+    as(store, "Production");
+    expect(store.transitionPackWo(wo.id, "InProgress")).toBe(false);
+
+    as(store, "QA");
+    const lc = store.createLineClearance({
+      clearanceType: "FR-QA-22", woType: "Pack", woId: wo.id, date: "2026-12-07",
+    });
+    expect(store.setClearanceStatus(lc.id, "Passed")).toBe(true);
+
+    as(store, "Production");
+    expect(store.transitionPackWo(wo.id, "InProgress")).toBe(true);
+    expect(store.packWoById(wo.id)?.startedAt).not.toBe("");
+
+    const rec = store.packWoById(wo.id)!;
+    rec.actualYield = 900;
+    store.saveWorkOrderPack(rec, false);
+    expect(store.packWoById(wo.id)?.rendemenPct).toBe(90);
+    expect(store.transitionPackWo(wo.id, "Done")).toBe(false);
+
+    const withRemark = store.packWoById(wo.id)!;
+    withRemark.varianceRemark = "Viscosity high - reworked lot";
+    store.saveWorkOrderPack(withRemark, false);
+    expect(store.transitionPackWo(wo.id, "Done")).toBe(true);
+    const done = store.packWoById(wo.id)!;
+    expect(done.doneAt).not.toBe("");
+    expect(done.rendemenPct).toBe(90);
+    expect(done.status).toBe("Done");
+  });
+});

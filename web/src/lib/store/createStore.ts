@@ -10,6 +10,7 @@ import {
   type InventoryLot, type InventoryTxn, type IpcCheck, type IpcRecord, type IpcType, type LineClearance, type Material,
   type Meta, type Mixer, type Packaging, type PurchaseOrder, type PurchaseReq, type RequestDoc,
   type SalesOrder, type SimRecord, type Staging, type Supplier, type WoBulkPhase, type WorkOrderBulk,
+  type WorkOrderPack,
 } from "./types";
 
 export const STORE_KEY = "astoria_fg_suite_v1";
@@ -124,6 +125,18 @@ export interface BtipInput {
   transferredBy?: string;
   qaBy?: string;
   transferredAt?: string;
+  note?: string;
+  date?: string;
+}
+
+export interface PackWoInput {
+  campaignNo?: string;
+  soId?: string;
+  fgId?: string;
+  bulkWoId?: string;
+  bulkCode?: string;
+  theoreticalOutput?: number;
+  outputUnit?: string;
   note?: string;
   date?: string;
 }
@@ -1003,6 +1016,72 @@ export function createStore(opts: {
     save();
     return rec;
   }
+  /* ---------- pack WO execution (BMR filling & packing FR-QA-13) ---------- */
+  function packWoById(id: string): WorkOrderPack | null {
+    return db.workOrdersPack.find((x) => String(x.id) === String(id)) ?? null;
+  }
+  function rendemenOf(theoretical: number, actualYield: number): number {
+    const t = Number(theoretical) || 0;
+    const a = Number(actualYield) || 0;
+    return t > 0 ? Engine.round4((a / t) * 100) : 0;
+  }
+  function saveWorkOrderPack(rec: WorkOrderPack, isNew: boolean, oldId?: string | null): WorkOrderPack {
+    rec.rendemenPct = rendemenOf(rec.theoreticalOutput, rec.actualYield);
+    replaceRow(db.workOrdersPack, "id", oldId || rec.id, rec, false);
+    audit(isNew ? "CREATE" : "UPDATE", "Pack WO",
+      `${rec.woNo || rec.id} rendemen ${Engine.fmtNum(rec.rendemenPct, 2)}% [${rec.status}]`);
+    if (!isNew && oldId && oldId !== rec.id) sync?.mark("t_work_order_pack", oldId, "delete");
+    sync?.mark("t_work_order_pack", rec.id);
+    save();
+    return rec;
+  }
+  function createPackWo(inp: PackWoInput): WorkOrderPack {
+    const date = inp.date || Engine.todayISO();
+    const rec: WorkOrderPack = {
+      id: uid("WOP"),
+      woNo: `WOP/${Engine.romanMonth(date)}/${Engine.yearOf(date)}/${Engine.pad(nextSeq("wop"), 3)}`,
+      campaignNo: inp.campaignNo || "", soId: inp.soId || "", fgId: inp.fgId || "",
+      bulkWoId: inp.bulkWoId || "", bulkCode: inp.bulkCode || "",
+      status: "Planned", theoreticalOutput: Number(inp.theoreticalOutput) || 0, rejects: 0, actualYield: 0,
+      outputUnit: inp.outputUnit || "pcs", laborHours: 0, machineHours: 0, rendemenPct: 0, varianceRemark: "",
+      startedAt: "", doneAt: "", note: inp.note || "",
+    };
+    return saveWorkOrderPack(rec, true, null);
+  }
+  function transitionPackWo(id: string, status: string): boolean {
+    const wo = packWoById(id);
+    if (!wo) return false;
+    const ok = createRbac(db.meta.user.role).canTransition("workOrderPack", wo.status, status);
+    if (!ok) {
+      audit("DENY", "Pack WO", `${wo.woNo || id} - ${wo.status} \u2192 ${status} not allowed`);
+      save();
+      return false;
+    }
+    if (status === "InProgress" && !clearancePassed(id, "FR-QA-22")) {
+      audit("DENY", "Pack WO", `${wo.woNo || id} - FR-QA-22 line clearance not Passed`);
+      save();
+      return false;
+    }
+    if (status === "InProgress" && !wo.startedAt) wo.startedAt = Engine.nowWIB();
+    if (status === "Done") {
+      const r = rendemenOf(wo.theoreticalOutput, wo.actualYield);
+      if ((r < 95 || r > 100) && !(wo.varianceRemark && String(wo.varianceRemark).trim())) {
+        audit("DENY", "Pack WO",
+          `${wo.woNo || id} - rendemen ${Engine.fmtNum(r, 2)}% outside 95-100% and no variance remark`);
+        save();
+        return false;
+      }
+      wo.rendemenPct = r;
+      wo.doneAt = Engine.nowWIB();
+    }
+    const from = wo.status;
+    wo.status = status;
+    audit("TRANSITION", "Pack WO",
+      `${wo.woNo || id} - ${from} \u2192 ${status}${status === "Done" ? ` (rendemen ${Engine.fmtNum(wo.rendemenPct, 2)}%)` : ""}`);
+    sync?.mark("t_work_order_pack", wo.id);
+    save();
+    return true;
+  }
   /* ---------- Simulation & request documents ---------- */
   function saveSim(rec: SimRecord): void {
     db.sims.unshift(rec);
@@ -1116,6 +1195,7 @@ export function createStore(opts: {
     ipcById, ipcLimit, createIpcRecord, saveIpcRecord,
     phaseById, phasesFor, saveBulkPhase, deleteBulkPhase, transitionBulkWo,
     btipById, createBtipTransfer, saveBtipTransfer,
+    packWoById, rendemenOf, createPackWo, saveWorkOrderPack, transitionPackWo,
     saveSim, saveRequest,
     exportMasterCSV: exportMasterCsv, exportCrosswalkCSV: exportCrosswalkCsv,
   };
