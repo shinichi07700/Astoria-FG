@@ -8,7 +8,7 @@ import {
   type Customer, type Db, type Fg,
   type Formula, type FormulaLab, type FormulaMachine, type FormulaStab,
   type InventoryLot, type InventoryTxn, type IpcCheck, type IpcRecord, type IpcType, type LineClearance, type Material,
-  type Meta, type Mixer, type Packaging, type PurchaseOrder, type PurchaseReq, type RequestDoc,
+  type Meta, type Mixer, type Packaging, type PurchaseOrder, type PurchaseReq, type Release, type RequestDoc,
   type SalesOrder, type SimRecord, type Staging, type Supplier, type WoBulkPhase, type WorkOrderBulk,
   type WorkOrderPack,
 } from "./types";
@@ -137,6 +137,17 @@ export interface PackWoInput {
   bulkCode?: string;
   theoreticalOutput?: number;
   outputUnit?: string;
+  note?: string;
+  date?: string;
+}
+
+export interface ReleaseInput {
+  woPackId?: string;
+  fgId?: string;
+  campaignNo?: string;
+  batchLot?: string;
+  qaCopy?: string;
+  qcCopy?: string;
   note?: string;
   date?: string;
 }
@@ -1082,6 +1093,56 @@ export function createStore(opts: {
     save();
     return true;
   }
+  /* ---------- release / disposition (FR-QC-06) ---------- */
+  function releaseById(id: string): Release | null {
+    return db.releases.find((x) => String(x.id) === String(id)) ?? null;
+  }
+  function createRelease(inp: ReleaseInput): Release {
+    const date = inp.date || Engine.todayISO();
+    const rec: Release = {
+      id: uid("REL"),
+      releaseNo: `REL/${Engine.romanMonth(date)}/${Engine.yearOf(date)}/${Engine.pad(nextSeq("rel"), 3)}`,
+      woPackId: inp.woPackId || "", fgId: inp.fgId || "", campaignNo: inp.campaignNo || "",
+      batchLot: inp.batchLot || "", disposition: "Pending",
+      qaCopy: inp.qaCopy || "", qcCopy: inp.qcCopy || "", signer: "", releasedAt: "", note: inp.note || "",
+    };
+    db.releases.unshift(rec);
+    sync?.mark("t_release", rec.id);
+    audit("CREATE", "Release", `${rec.releaseNo} ${rec.batchLot || rec.fgId} - Pending`);
+    save();
+    return rec;
+  }
+  function saveRelease(rec: Release, isNew: boolean, oldId?: string | null): Release {
+    replaceRow(db.releases, "id", oldId || rec.id, rec, false);
+    audit(isNew ? "CREATE" : "UPDATE", "Release", `${rec.releaseNo} [${rec.disposition}]`);
+    if (!isNew && oldId && oldId !== rec.id) sync?.mark("t_release", oldId, "delete");
+    sync?.mark("t_release", rec.id);
+    save();
+    return rec;
+  }
+  function setReleaseDisposition(id: string, disposition: string): boolean {
+    const rel = releaseById(id);
+    if (!rel) return false;
+    const ok = createRbac(db.meta.user.role).canTransition("release", rel.disposition, disposition);
+    if (!ok) {
+      audit("DENY", "Release", `${rel.releaseNo} - ${rel.disposition} \u2192 ${disposition} not allowed`);
+      save();
+      return false;
+    }
+    const from = rel.disposition;
+    rel.disposition = disposition;
+    if (disposition === "Approved" || disposition === "Rejected") {
+      rel.signer = db.meta.user.email || db.meta.user.name;
+      rel.releasedAt = Engine.nowWIB();
+    }
+    audit("TRANSITION", "Release", `${rel.releaseNo} - ${from} \u2192 ${disposition}`);
+    sync?.mark("t_release", rel.id);
+    save();
+    return true;
+  }
+  function releaseApproved(woPackId: string): boolean {
+    return db.releases.some((r) => String(r.woPackId) === String(woPackId) && r.disposition === "Approved");
+  }
   /* ---------- Simulation & request documents ---------- */
   function saveSim(rec: SimRecord): void {
     db.sims.unshift(rec);
@@ -1196,6 +1257,7 @@ export function createStore(opts: {
     phaseById, phasesFor, saveBulkPhase, deleteBulkPhase, transitionBulkWo,
     btipById, createBtipTransfer, saveBtipTransfer,
     packWoById, rendemenOf, createPackWo, saveWorkOrderPack, transitionPackWo,
+    releaseById, createRelease, saveRelease, setReleaseDisposition, releaseApproved,
     saveSim, saveRequest,
     exportMasterCSV: exportMasterCsv, exportCrosswalkCSV: exportCrosswalkCsv,
   };

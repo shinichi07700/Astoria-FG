@@ -5,6 +5,8 @@ function mem() {
   const m: Record<string, string> = {};
   return { getItem: (k: string) => m[k] ?? null, setItem: (k: string, v: string) => { m[k] = v; } };
 }
+const as = (store: ReturnType<typeof createStore>, role: string) =>
+  store.setUser({ name: `${role} Demo`, email: `${role.toLowerCase()}@astoriaprima.co.id`, role });
 
 describe("IPC records", () => {
   it("resolves master limits and auto-fails a checkpoint outside its band", () => {
@@ -79,5 +81,34 @@ describe("line clearances", () => {
     expect(store.clearancePassed("WO-1", "FR-QA-21")).toBe(true);
     expect(store.clearancePassed("WO-1", "FR-QA-22")).toBe(false);
     expect(store.clearancesFor("WO-1")).toHaveLength(1);
+  });
+});
+
+describe("releases", () => {
+  it("gates disposition to QA and signs on approve", () => {
+    const store = createStore({ storage: mem() });
+    const rel = store.createRelease({
+      woPackId: "WOP-1", fgId: "MSLSKLQ001A01", campaignNo: "CMP-XII-2026-01",
+      batchLot: "TO01MR03TWB", date: "2026-12-07",
+    });
+    expect(rel.releaseNo).toBe("REL/XII/2026/001");
+    expect(rel.disposition).toBe("Pending");
+    expect(store.releaseApproved("WOP-1")).toBe(false);
+
+    as(store, "Production");
+    expect(store.setReleaseDisposition(rel.id, "Approved")).toBe(false);
+
+    as(store, "QA");
+    expect(store.setReleaseDisposition(rel.id, "Approved")).toBe(true);
+    const signed = store.releaseById(rel.id)!;
+    expect(signed.disposition).toBe("Approved");
+    expect(signed.signer).toBe("qa@astoriaprima.co.id");
+    expect(signed.releasedAt).not.toBe("");
+    expect(store.releaseApproved("WOP-1")).toBe(true);
+
+    const held = store.createRelease({ woPackId: "WOP-2", fgId: "MSLSKLQ001A01", batchLot: "B-2" });
+    expect(store.setReleaseDisposition(held.id, "Hold")).toBe(true);
+    expect(store.setReleaseDisposition(held.id, "Approved")).toBe(true);
+    expect(store.releaseApproved("WOP-2")).toBe(true);
   });
 });
