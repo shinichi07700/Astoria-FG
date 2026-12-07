@@ -207,6 +207,109 @@ export interface Bom {
   items: BomItem[];
 }
 
+export interface SalesOrder {
+  id: string;
+  noSo: string;
+  customerId: string;
+  fgId: string;
+  kodeBarang: string;
+  nettoPerUnit: number;
+  orderQty: number;
+  deliveryDate: string;
+  status: string;
+  note: string;
+  createdBy: string;
+}
+
+export interface PurchaseReq {
+  id: string;
+  reqNo: string;
+  soId: string;
+  fgId: string;
+  materialCode: string;
+  materialName: string;
+  qty: number;
+  netQty: number;
+  unit: string;
+  moq: number;
+  supplier: string;
+  supplierId: string;
+  requiredBy: string;
+  status: string;
+}
+
+export interface Calloff {
+  id: string;
+  callOffNo: string;
+  soId: string;
+  fgId: string;
+  customerId: string;
+  materialCode: string;
+  materialName: string;
+  qty: number;
+  unit: string;
+  requiredBy: string;
+  status: string;
+}
+
+export interface WorkOrderBulk {
+  id: string;
+  woNo: string;
+  campaignNo: string;
+  soId: string;
+  fgId: string;
+  bulkCode: string;
+  mixerId: string;
+  batchSeq: number;
+  plannedKg: number;
+  status: string;
+}
+
+export interface SimLine {
+  section: string;
+  materialCode: string;
+  name: string;
+  unit: string;
+  supportedBy: string;
+  lossPct: number;
+  perUnit: number;
+  gross: number;
+  onHand: number;
+  stocked: boolean;
+  mrQty: number;
+  prQty: number;
+}
+
+export interface SimRecord {
+  id: string;
+  noSim: string;
+  date: string;
+  fgId: string;
+  fgKode: string;
+  fgName: string;
+  bomId: string;
+  noBom: string;
+  orderQty: number;
+  lines: SimLine[];
+  mrDocNo: string;
+  prDocNo: string;
+}
+
+export interface RequestLine { code: string; name: string; unit: string; qty: number; onHand: number; remark: string }
+
+export interface RequestDoc {
+  id: string;
+  type: "MR" | "PR";
+  noDoc: string;
+  date: string;
+  fgId: string;
+  fgKode: string;
+  fgName: string;
+  noBom: string;
+  orderQty: number;
+  lines: RequestLine[];
+}
+
 export interface AuditEntry { ts: string; user: string; role: string; action: string; entity: string; detail: string }
 
 export interface Db {
@@ -223,5 +326,11 @@ export interface Db {
   packagings: Packaging[];
   mixers: Mixer[];
   boms: Bom[];
+  salesOrders: SalesOrder[];
+  purchaseReqs: PurchaseReq[];
+  calloffs: Calloff[];
+  workOrdersBulk: WorkOrderBulk[];
+  sims: SimRecord[];
+  requests: RequestDoc[];
   audit: AuditEntry[];
 }

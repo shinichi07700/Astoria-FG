@@ -1,11 +1,13 @@
 import { Engine } from "../engine";
+import { createRbac } from "../rbac";
 import { seed } from "./seed";
 import { exportCrosswalkCSV, exportMasterCSV } from "./csv";
 import {
   SEQ_KEYS,
-  type AuditEntry, type Bom, type Brand, type Customer, type Db, type Fg,
+  type AuditEntry, type Bom, type Brand, type Calloff, type Customer, type Db, type Fg,
   type Formula, type FormulaLab, type FormulaMachine, type FormulaStab, type Material,
-  type Meta, type Mixer, type Packaging, type Supplier,
+  type Meta, type Mixer, type Packaging, type PurchaseReq, type RequestDoc, type SalesOrder,
+  type SimRecord, type Supplier, type WorkOrderBulk,
 } from "./types";
 
 export const STORE_KEY = "astoria_fg_suite_v1";
@@ -20,6 +22,31 @@ export interface StoreSync {
   markAudit(): void;
   markAll(): void;
   flushSoon(): void;
+}
+
+export interface PpicRunInput {
+  soId: string;
+  noSo: string;
+  fgId: string;
+  customerId: string;
+  bulkCode: string;
+  deliveryDate: string;
+  date: string;
+  prLines: {
+    materialCode: string; name: string; unit: string; net: number; moq: number;
+    orderQty: number; requiredBy: string; supplier?: string; supplierId?: string;
+  }[];
+  calloffLines: { materialCode: string; name: string; unit: string; qty: number; requiredBy: string }[];
+  batches: { mixerId: string; plannedKg: number }[];
+}
+export interface PpicRunResult {
+  reqNo: string;
+  callOffNo: string;
+  campaignNo: string;
+  prCount: number;
+  calloffCount: number;
+  woCount: number;
+  purged: number;
 }
 
 function emptySeq(): Record<string, number> {
@@ -64,6 +91,12 @@ export function normalizeDb(raw: Partial<Db> | null | undefined): Db {
     packagings: base.packagings ?? [],
     mixers: base.mixers ?? [],
     boms: (base.boms ?? []) as Bom[],
+    salesOrders: base.salesOrders ?? [],
+    purchaseReqs: base.purchaseReqs ?? [],
+    calloffs: base.calloffs ?? [],
+    workOrdersBulk: base.workOrdersBulk ?? [],
+    sims: base.sims ?? [],
+    requests: base.requests ?? [],
     audit: (base.audit ?? []) as AuditEntry[],
   };
   db.packagings.forEach((p) => {
@@ -335,6 +368,131 @@ export function createStore(opts: {
     save();
     return f;
   }
+  /* ---------- Sales Order ---------- */
+  function soById(id: string): SalesOrder | null {
+    return db.salesOrders.find((x) => String(x.id) === String(id)) ?? null;
+  }
+  function saveSalesOrder(rec: SalesOrder, isNew: boolean, oldId?: string | null): SalesOrder {
+    replaceRow(db.salesOrders, "id", oldId || rec.id, rec, false);
+    const fg = fgById(rec.fgId);
+    audit(isNew ? "CREATE" : "UPDATE", "Sales Order",
+      `${rec.noSo} - ${fg ? fg.kodeFG : rec.fgId} x ${Engine.fmtNum(rec.orderQty, 0)} pcs, delivery ${rec.deliveryDate || "-"} [${rec.status}]`);
+    if (!isNew && oldId && oldId !== rec.id) sync?.mark("t_sales_order", oldId, "delete");
+    sync?.mark("t_sales_order", rec.id);
+    save();
+    return rec;
+  }
+  function transitionSO(id: string, to: string): boolean {
+    const so = soById(id);
+    if (!so) return false;
+    const ok = createRbac(db.meta.user.role).canTransition("salesOrder", so.status, to);
+    if (!ok) {
+      audit("DENY", "Sales Order", `${so.noSo} - ${so.status} -> ${to} not allowed for ${db.meta.user.role}`);
+      save();
+      return false;
+    }
+    const from = so.status;
+    so.status = to;
+    audit("TRANSITION", "Sales Order", `${so.noSo} - ${from} -> ${to}`);
+    sync?.mark("t_sales_order", so.id);
+    save();
+    return true;
+  }
+  function deleteSalesOrder(id: string): void {
+    const so = soById(id);
+    db.salesOrders = db.salesOrders.filter((x) => String(x.id) !== String(id));
+    if (so) audit("DELETE", "Sales Order", so.noSo);
+    sync?.mark("t_sales_order", id, "delete");
+    save();
+  }
+  /* ---------- PPIC netting output ---------- */
+  function savePpicRun(inp: PpicRunInput): PpicRunResult {
+    const date = inp.date || Engine.todayISO();
+    const soId = inp.soId || "";
+    let purged = 0;
+    if (soId) {
+      db.purchaseReqs = db.purchaseReqs.filter((r) => {
+        if (r.soId === soId && r.status === "Open") { sync?.mark("t_purchase_req", r.id, "delete"); purged += 1; return false; }
+        return true;
+      });
+      db.calloffs = db.calloffs.filter((r) => {
+        if (r.soId === soId && r.status === "Open") { sync?.mark("t_calloff", r.id, "delete"); purged += 1; return false; }
+        return true;
+      });
+      db.workOrdersBulk = db.workOrdersBulk.filter((r) => {
+        if (r.soId === soId && r.status === "Planned") { sync?.mark("t_work_order_bulk", r.id, "delete"); purged += 1; return false; }
+        return true;
+      });
+    }
+
+    let reqNo = "";
+    let callOffNo = "";
+    let campaignNo = "";
+    let prCount = 0;
+    let calloffCount = 0;
+    let woCount = 0;
+
+    inp.prLines.forEach((l) => {
+      if (!reqNo) reqNo = Engine.noRequest("PR", nextSeq("pr"), date);
+      const rec: PurchaseReq = {
+        id: uid("PR"), reqNo, soId, fgId: inp.fgId || "",
+        materialCode: l.materialCode, materialName: l.name || "",
+        qty: l.orderQty, netQty: l.net, unit: l.unit || "", moq: l.moq || 0,
+        supplier: l.supplier || "", supplierId: l.supplierId || "", requiredBy: l.requiredBy || "", status: "Open",
+      };
+      db.purchaseReqs.unshift(rec);
+      sync?.mark("t_purchase_req", rec.id);
+      prCount += 1;
+    });
+
+    inp.calloffLines.forEach((l) => {
+      if (!callOffNo) callOffNo = `CO/${Engine.romanMonth(date)}/${Engine.yearOf(date)}/${Engine.pad(nextSeq("calloff"), 3)}`;
+      const rec: Calloff = {
+        id: uid("CO"), callOffNo, soId, fgId: inp.fgId || "",
+        customerId: inp.customerId || "", materialCode: l.materialCode, materialName: l.name || "",
+        qty: l.qty, unit: l.unit || "", requiredBy: l.requiredBy || "", status: "Open",
+      };
+      db.calloffs.unshift(rec);
+      sync?.mark("t_calloff", rec.id);
+      calloffCount += 1;
+    });
+
+    inp.batches.forEach((b, i) => {
+      if (!campaignNo) campaignNo = `CAMP/${Engine.romanMonth(date)}/${Engine.yearOf(date)}/${Engine.pad(nextSeq("campaign"), 3)}`;
+      const rec: WorkOrderBulk = {
+        id: uid("WO"), woNo: Engine.noRequest("WO", nextSeq("wo"), date), campaignNo,
+        soId, fgId: inp.fgId || "", bulkCode: inp.bulkCode || "",
+        mixerId: b.mixerId || "", batchSeq: i + 1, plannedKg: b.plannedKg || 0, status: "Planned",
+      };
+      db.workOrdersBulk.unshift(rec);
+      sync?.mark("t_work_order_bulk", rec.id);
+      woCount += 1;
+    });
+
+    const fg = fgById(inp.fgId);
+    audit("CREATE", "PPIC Netting",
+      `${inp.noSo ? inp.noSo + " - " : ""}${fg ? fg.kodeFG : inp.fgId}` +
+      `: ${prCount} PR line(s)${reqNo ? ` [${reqNo}]` : ""}` +
+      `, ${calloffCount} call-off(s)${callOffNo ? ` [${callOffNo}]` : ""}` +
+      `, ${woCount} bulk batch(es)${campaignNo ? ` [${campaignNo}]` : ""}` +
+      (purged ? `; superseded ${purged} prior row(s)` : ""));
+    save();
+    return { reqNo, callOffNo, campaignNo, prCount, calloffCount, woCount, purged };
+  }
+  /* ---------- Simulation & request documents ---------- */
+  function saveSim(rec: SimRecord): void {
+    db.sims.unshift(rec);
+    audit("CREATE", "Order Simulation", `${rec.noSim} ${rec.fgKode} x ${rec.orderQty}`);
+    sync?.mark("sims", rec.id);
+    save();
+  }
+  function saveRequest(rec: RequestDoc): void {
+    db.requests.unshift(rec);
+    audit("CREATE", rec.type === "MR" ? "Material Request" : "Purchase Request",
+      `${rec.noDoc} (${rec.lines.length} lines) for ${rec.fgKode}`);
+    sync?.mark("requests", rec.id);
+    save();
+  }
   /* ---------- Material ---------- */
   function saveMaterial(rec: Material, isNew: boolean, oldCode?: string | null): Material {
     replaceRow(db.materials, "code", oldCode || rec.code, rec, true);
@@ -425,6 +583,8 @@ export function createStore(opts: {
     customerById, brandById, supplierById, formulaById, formulaLabById,
     formulaStabById, formulaMachineById, packagingById, mixerById,
     saveBOM, deleteBOM,
+    soById, saveSalesOrder, transitionSO, deleteSalesOrder, savePpicRun,
+    saveSim, saveRequest,
     exportMasterCSV: exportMasterCsv, exportCrosswalkCSV: exportCrosswalkCsv,
   };
 }

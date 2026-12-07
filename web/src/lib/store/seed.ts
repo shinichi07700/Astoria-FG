@@ -149,6 +149,7 @@ export function seed(): Db {
     },
     materials, customers, brands, formulas, packagings, fgs, boms, mixers,
     suppliers: [], formulaLab: [], formulaStab: [], formulaMachine: [],
+    salesOrders: [], purchaseReqs: [], calloffs: [], workOrdersBulk: [], sims: [], requests: [],
     audit: [{
       ts: "2026-07-15 09:12:00", user: "regulatory@astoriaprima.co.id", role: "Regulatory",
       action: "CREATE", entity: "Master F/G",
