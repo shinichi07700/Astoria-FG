@@ -5,9 +5,10 @@ import { exportCrosswalkCSV, exportMasterCSV } from "./csv";
 import {
   SEQ_KEYS,
   type AuditEntry, type Bom, type Brand, type Calloff, type Customer, type Db, type Fg,
-  type Formula, type FormulaLab, type FormulaMachine, type FormulaStab, type Material,
-  type Meta, type Mixer, type Packaging, type PurchaseReq, type RequestDoc, type SalesOrder,
-  type SimRecord, type Supplier, type WorkOrderBulk,
+  type Formula, type FormulaLab, type FormulaMachine, type FormulaStab,
+  type InventoryTxn, type Material,
+  type Meta, type Mixer, type Packaging, type PurchaseReq, type RequestDoc,
+  type SalesOrder, type SimRecord, type Supplier, type WorkOrderBulk,
 } from "./types";
 
 export const STORE_KEY = "astoria_fg_suite_v1";
@@ -95,6 +96,10 @@ export function normalizeDb(raw: Partial<Db> | null | undefined): Db {
     purchaseReqs: base.purchaseReqs ?? [],
     calloffs: base.calloffs ?? [],
     workOrdersBulk: base.workOrdersBulk ?? [],
+    purchaseOrders: base.purchaseOrders ?? [],
+    inventoryLots: base.inventoryLots ?? [],
+    inventoryTxns: base.inventoryTxns ?? [],
+    stagings: base.stagings ?? [],
     sims: base.sims ?? [],
     requests: base.requests ?? [],
     audit: (base.audit ?? []) as AuditEntry[],
@@ -479,6 +484,51 @@ export function createStore(opts: {
     save();
     return { reqNo, callOffNo, campaignNo, prCount, calloffCount, woCount, purged };
   }
+  /* ---------- stock ledger (append-only) ----------
+     materials.stockQty is the running cache; the opening balance (stock
+     that predates the ledger) is derived, never stored. Signed qty:
+     RECEIPT / ADJUST-up positive, ISSUE negative. */
+  function txnById(id: string): InventoryTxn | null {
+    return db.inventoryTxns.find((x) => String(x.id) === String(id)) ?? null;
+  }
+  function netLedger(code: string): number {
+    return db.inventoryTxns.reduce((a, t) => (t.materialCode === code ? a + (Number(t.qty) || 0) : a), 0);
+  }
+  function sohOf(code: string): number {
+    return Number(matMap()[code]?.stockQty) || 0;
+  }
+  function openingOf(code: string): number {
+    return Engine.round4(sohOf(code) - netLedger(code));
+  }
+  function allocatedOf(code: string): number {
+    return db.stagings.reduce(
+      (a, s) => (s.status === "Reserved" && s.materialCode === code ? a + (Number(s.qty) || 0) : a), 0);
+  }
+  function availableOf(code: string): number {
+    return Math.max(0, Engine.round4(sohOf(code) - allocatedOf(code)));
+  }
+  function ledgerFor(code: string): { txn: InventoryTxn; balance: number }[] {
+    const rows = db.inventoryTxns.filter((t) => t.materialCode === code).slice()
+      .sort((a, b) => String(a.txnAt || "").localeCompare(String(b.txnAt || ""))
+        || String(a.id).localeCompare(String(b.id)));
+    let bal = openingOf(code);
+    return rows.map((t) => { bal = Engine.round4(bal + (Number(t.qty) || 0)); return { txn: t, balance: bal }; });
+  }
+  function postTxn(t: Partial<InventoryTxn>): InventoryTxn {
+    const m = matMap()[t.materialCode ?? ""] ?? null;
+    const rec: InventoryTxn = {
+      id: t.id || uid("TXN"), txnType: t.txnType || "ADJUST",
+      materialCode: t.materialCode || "", materialName: t.materialName || (m?.name ?? "") || "",
+      lotId: t.lotId || "", woId: t.woId || "", qty: Number(t.qty) || 0,
+      uom: t.uom || (m?.unit ?? ""), refType: t.refType || "", refId: t.refId || "",
+      note: t.note || "", txnAt: t.txnAt || Engine.nowWIB(),
+    };
+    db.inventoryTxns.unshift(rec);
+    if (m) m.stockQty = Engine.round4((Number(m.stockQty) || 0) + rec.qty);
+    sync?.mark("t_inventory_txn", rec.id);
+    if (m) sync?.mark("materials", m.code);
+    return rec;
+  }
   /* ---------- Simulation & request documents ---------- */
   function saveSim(rec: SimRecord): void {
     db.sims.unshift(rec);
@@ -584,6 +634,7 @@ export function createStore(opts: {
     formulaStabById, formulaMachineById, packagingById, mixerById,
     saveBOM, deleteBOM,
     soById, saveSalesOrder, transitionSO, deleteSalesOrder, savePpicRun,
+    txnById, sohOf, openingOf, allocatedOf, availableOf, ledgerFor, postTxn,
     saveSim, saveRequest,
     exportMasterCSV: exportMasterCsv, exportCrosswalkCSV: exportCrosswalkCsv,
   };

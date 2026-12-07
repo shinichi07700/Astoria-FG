@@ -265,6 +265,76 @@ export interface WorkOrderBulk {
   status: string;
 }
 
+export interface PurchaseOrder {
+  id: string;
+  poNo: string;
+  prId: string;
+  supplier: string;
+  supplierId: string;
+  materialCode: string;
+  materialName: string;
+  qty: number;
+  receivedQty: number;
+  unitPrice: number;
+  unit: string;
+  leadDays: number;
+  eta: string;
+  status: string;
+  note: string;
+}
+
+export interface InventoryLot {
+  id: string;
+  lotNo: string;
+  materialCode: string;
+  materialName: string;
+  poId: string;
+  qty: number;
+  qtyReceived: number;
+  uom: string;
+  receivedAt: string;
+  coaRef: string;
+  halalRef: string;
+  msdsRef: string;
+  expiry: string;
+  status: string;
+  note: string;
+}
+
+export interface InventoryTxn {
+  id: string;
+  txnType: "RECEIPT" | "ISSUE" | "TRANSFER" | "ADJUST";
+  materialCode: string;
+  materialName: string;
+  lotId: string;
+  woId: string;
+  qty: number;
+  uom: string;
+  refType: string;
+  refId: string;
+  note: string;
+  txnAt: string;
+}
+
+export interface Staging {
+  id: string;
+  stagingNo: string;
+  docType: "FR-PP-01" | "FR-PP-04";
+  woId: string;
+  campaignNo: string;
+  fgId: string;
+  materialCode: string;
+  materialName: string;
+  lotId: string;
+  lotNo: string;
+  qty: number;
+  uom: string;
+  status: string;
+  weighedBy: string;
+  weighedAt: string;
+  note: string;
+}
+
 export interface SimLine {
   section: string;
   materialCode: string;
@@ -330,6 +400,10 @@ export interface Db {
   purchaseReqs: PurchaseReq[];
   calloffs: Calloff[];
   workOrdersBulk: WorkOrderBulk[];
+  purchaseOrders: PurchaseOrder[];
+  inventoryLots: InventoryLot[];
+  inventoryTxns: InventoryTxn[];
+  stagings: Staging[];
   sims: SimRecord[];
   requests: RequestDoc[];
   audit: AuditEntry[];
