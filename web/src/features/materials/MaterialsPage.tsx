@@ -1,0 +1,149 @@
+import { useMemo, useState } from "react";
+import type { Material, SupplierLink } from "../../lib/store/types";
+import { useDb, useRbac, useStore } from "../../store/StoreProvider";
+import {
+  Btn, Card, CheckRow, ComboBox, DataTable, Field, Modal, PageHead, Select, Tag, TextInput,
+  useConfirm, useToast, type Col,
+} from "../../ui/primitives";
+import { unitForCategory } from "./units";
+
+const MAT_CATS: [string, string][] = [
+  ["RM-INT", "Raw material — local"],
+  ["RM-EXT", "Raw material — import"],
+  ["PREMIX", "Premix"],
+  ["RM", "Raw material — other"],
+  ["PKG-INT", "Packaging — local"],
+  ["PKG-EXT", "Packaging — import"],
+  ["AUX-QA", "QA/QC auxiliary"],
+  ["AUX", "Auxiliary"],
+  ["PM", "Packing material"],
+  ["AX", "Packing consumable"],
+];
+
+const CAT_LABEL: Record<string, string> = Object.fromEntries(MAT_CATS);
+
+const emptyMaterial = (): Material => ({
+  code: "", name: "", category: "RM-INT", unit: "gr", stockQty: 0, stocked: true,
+  supplier: "", supplierId: "", moq: 0, leadDays: 0, supplierLinks: [],
+});
+
+export function MaterialsPage() {
+  const db = useDb();
+  const store = useStore();
+  const rbac = useRbac();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const can = rbac.canEditMaster("suppliers");
+  const [q, setQ] = useState("");
+  const [draft, setDraft] = useState<Material | null>(null);
+  const [originalCode, setOriginalCode] = useState<string | null>(null);
+  const supplierOpts: [string, string][] = db.suppliers.map((s) => [s.id, `${s.id} — ${s.name}`]);
+
+  const rows = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return db.materials.filter((m) =>
+      !needle || m.code.toLowerCase().includes(needle) || m.name.toLowerCase().includes(needle),
+    ).slice().sort((a, b) => a.code.localeCompare(b.code));
+  }, [db.materials, q]);
+
+  const cols: Col<Material>[] = [
+    { label: "Code", render: (m) => m.code },
+    { label: "Description", render: (m) => m.name },
+    { label: "Category", render: (m) => <Tag>{CAT_LABEL[m.category] ?? m.category}</Tag> },
+    { label: "Unit", render: (m) => m.unit },
+    { label: "On hand", cls: "num", render: (m) => <span style={{ color: m.stockQty <= 0 ? "#b3261e" : undefined }}>{m.stockQty}</span> },
+    { label: "Stocked", render: (m) => m.stocked ? <Tag>Stocked</Tag> : <span className="hint">No</span> },
+    {
+      label: "Supplier",
+      render: (m) => m.supplierLinks.length > 1
+        ? `${m.supplier || m.supplierLinks[0].supplierId} +${m.supplierLinks.length - 1}`
+        : (m.supplier || m.supplierLinks[0]?.supplierId || "—"),
+    },
+    {
+      label: "Actions",
+      render: (m) => can ? (
+        <div className="btn-row">
+          <Btn onClick={() => { setDraft({ ...m, supplierLinks: m.supplierLinks.map((l) => ({ ...l })) }); setOriginalCode(m.code); }}>Edit</Btn>
+          <Btn variant="danger" onClick={() => confirm(`Delete material ${m.code}?`, () => {
+            if (!store.deleteMaterial(m.code)) toast("Material is used in a BOM - cannot delete", "err");
+            else toast("Material deleted", "ok");
+          }, "Yes, delete")}>Delete</Btn>
+        </div>
+      ) : <span className="hint">Read only</span>,
+    },
+  ];
+
+  function updateLink(i: number, patch: Partial<SupplierLink>) {
+    if (!draft) return;
+    const links = draft.supplierLinks.map((l, j) => j === i ? { ...l, ...patch } : l);
+    setDraft({ ...draft, supplierLinks: links });
+  }
+  function addLink() {
+    if (!draft) return;
+    setDraft({ ...draft, supplierLinks: [...draft.supplierLinks, { supplierId: "", moq: 0, leadDays: 0 }] });
+  }
+  function removeLink(i: number) {
+    if (!draft) return;
+    setDraft({ ...draft, supplierLinks: draft.supplierLinks.filter((_, j) => j !== i) });
+  }
+
+  function save() {
+    if (!draft) return;
+    if (!draft.code.trim() || !draft.name.trim()) return toast("Item code and description are required", "err");
+    if (originalCode === null && db.materials.some((m) => m.code === draft.code.trim())) return toast("Item code already exists", "err");
+    const primary = draft.supplierLinks[0];
+    const supplier = primary ? db.suppliers.find((s) => s.id === primary.supplierId)?.name ?? "" : draft.supplier;
+    store.saveMaterial({
+      ...draft,
+      code: draft.code.trim(), name: draft.name.trim(),
+      unit: unitForCategory(draft.category),
+      supplier,
+      supplierId: primary?.supplierId ?? "",
+      moq: primary?.moq ?? 0,
+      leadDays: primary?.leadDays ?? 0,
+    }, originalCode === null, originalCode);
+    setDraft(null); setOriginalCode(null); toast("Material saved", "ok");
+  }
+
+  return (
+    <>
+      <PageHead title="Master Material" sub={`${db.materials.length} items`}
+        actions={can ? <Btn variant="primary" onClick={() => { setDraft(emptyMaterial()); setOriginalCode(null); }}>New material</Btn> : undefined} />
+      <Card title="Materials" actions={<TextInput placeholder="Search code or description…" value={q} onChange={(e) => setQ(e.target.value)} />} tight>
+        <DataTable cols={cols} rows={rows} getKey={(m) => m.code} emptyText="No materials match." />
+      </Card>
+      {draft && (
+        <Modal wide title={originalCode ? `Edit ${originalCode}` : "New material"} onClose={() => setDraft(null)}
+          actions={[{ label: "Save", cls: "primary", onClick: save }]}>
+          <div className="form-grid">
+            <Field label="Item code"><TextInput value={draft.code} onChange={(e) => setDraft({ ...draft, code: e.target.value })} /></Field>
+            <Field label="Description"><TextInput value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field>
+            <Field label="Category" hint={`Unit is derived: ${unitForCategory(draft.category)}`}>
+              <Select value={draft.category} onChange={(v) => setDraft({ ...draft, category: v })} options={MAT_CATS} />
+            </Field>
+            <Field label="On-hand quantity">
+              <TextInput type="number" value={draft.stockQty} onChange={(e) => setDraft({ ...draft, stockQty: Number(e.target.value) })} />
+            </Field>
+            <Field label="Stocked at warehouse">
+              <CheckRow label="Track this item in stock" checked={draft.stocked} onChange={(v) => setDraft({ ...draft, stocked: v })} />
+            </Field>
+          </div>
+          <h4 style={{ margin: "14px 0 6px" }}>Supplier links <span className="hint">first row = primary supplier</span></h4>
+          {draft.supplierLinks.map((l, i) => (
+            <div key={i} style={{ display: "flex", gap: 6, marginBottom: 6, alignItems: "center" }}>
+              <div style={{ flex: 2 }}>
+                <ComboBox options={supplierOpts} value={l.supplierId} onChange={(v) => updateLink(i, { supplierId: v })} />
+              </div>
+              <TextInput style={{ flex: 1 }} type="number" placeholder="MOQ" value={l.moq}
+                onChange={(e) => updateLink(i, { moq: Number(e.target.value) })} />
+              <TextInput style={{ flex: 1 }} type="number" placeholder="Lead days" value={l.leadDays}
+                onChange={(e) => updateLink(i, { leadDays: Number(e.target.value) })} />
+              <Btn onClick={() => removeLink(i)}>×</Btn>
+            </div>
+          ))}
+          <Btn onClick={addLink}>+ Add supplier link</Btn>
+        </Modal>
+      )}
+    </>
+  );
+}
