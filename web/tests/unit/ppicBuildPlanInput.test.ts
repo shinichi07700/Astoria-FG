@@ -18,6 +18,19 @@ describe("buildPlanInput", () => {
     expect(water.allocated).toBe(0);
   });
 
+  it("applies reserved staging allocations when the hook is provided", () => {
+    const withAlloc = buildPlanInput({
+      bom: db.boms[0], orderQty: 1000, nettoPerUnit: 0.1, bj: 1, lossFactor: 0,
+      deliveryDate: "2026-10-01", materials: db.materials, mixers: db.mixers,
+      allocated: (code) => (code === "RM-1001" ? 100 : 0),
+    });
+    const water = withAlloc.formulaLines!.find((l) => l.materialCode === "RM-1001")!;
+    expect(water.allocated).toBe(100);
+    const plan = Netting.plan(withAlloc);
+    const line = plan.formula.find((l) => l.materialCode === "RM-1001")!;
+    expect(line.available).toBe(750);
+  });
+
   it("maps customer packaging and produces a plan", () => {
     const bottle = inp.packagingLines!.find((l) => l.materialCode === "30200001")!;
     expect(bottle.supportedBy).toBe("Customer");

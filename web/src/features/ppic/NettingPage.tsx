@@ -107,6 +107,7 @@ export function NettingPage() {
       bom, orderQty: qtyUse, nettoPerUnit: netto, bj: bjUse,
       lossFactor: (Number(loss) || 0) / 100, deliveryDate: delivUse,
       materials: db.materials, mixers: db.mixers,
+      allocated: (code) => store.allocatedOf(code),
     }));
     setRun({
       mode, soId: soRec?.id ?? "", noSo: soRec?.noSo ?? "", soStatus: soRec?.status ?? "",

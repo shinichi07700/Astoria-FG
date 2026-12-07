@@ -10,6 +10,7 @@ export interface PlanInputArgs {
   deliveryDate: string;
   materials: Material[];
   mixers: Mixer[];
+  allocated?: (code: string) => number;
 }
 
 export function buildPlanInput(inp: PlanInputArgs): NetInput {
@@ -30,13 +31,15 @@ export function buildPlanInput(inp: PlanInputArgs): NetInput {
   const pctSum = fItems.reduce((a, it) => a + (Number(it.pct) || 0), 0);
   const batchSum = fItems.reduce((a, it) => a + (Number(it.qtyPerBatch) || 0), 0);
   const useStored = Math.abs(pctSum - 100) < 0.5;
+  const allocatedOf = inp.allocated ?? (() => 0);
   const formulaLines: NetFormulaLineIn[] = fItems.map((it) => {
     const m = info(it.materialCode, it.unit);
     return {
       materialCode: it.materialCode, ...m,
       unit: m.unit || "kg",
       pct: useStored ? Number(it.pct) || 0 : (batchSum > 0 ? (Number(it.qtyPerBatch) || 0) / batchSum * 100 : 0),
-      lossPct: Number(it.lossPct) || 0, supportedBy: it.supportedBy || "Astoria", allocated: 0,
+      lossPct: Number(it.lossPct) || 0, supportedBy: it.supportedBy || "Astoria",
+      allocated: allocatedOf(it.materialCode),
     };
   });
   const packagingLines: NetPackagingLineIn[] = kItems.map((it) => {
@@ -45,7 +48,8 @@ export function buildPlanInput(inp: PlanInputArgs): NetInput {
       materialCode: it.materialCode, ...m,
       unit: m.unit || "pcs",
       qtyPerUnit: Number(it.qtyPerUnit) || 0,
-      scrapPct: Number(it.lossPct) || 0, supportedBy: it.supportedBy || "Astoria", allocated: 0,
+      scrapPct: Number(it.lossPct) || 0, supportedBy: it.supportedBy || "Astoria",
+      allocated: allocatedOf(it.materialCode),
     };
   });
   return {
