@@ -2,6 +2,7 @@ import {
   createRootRoute, createRoute, createRouter, Navigate, Outlet,
   useNavigate, useRouterState,
 } from "@tanstack/react-router";
+import type { ReactElement } from "react";
 import { SessionProvider, useSession } from "../features/auth/SessionProvider";
 import { LoginPage } from "../features/auth/LoginPage";
 import { AppShell } from "../ui/shell/AppShell";
@@ -9,6 +10,12 @@ import { NAV, type NavId } from "../ui/shell/nav";
 import { canOpenRoute, routerBasepath } from "../lib/auth";
 import { CloudStoreProvider } from "../store/StoreProvider";
 import { FeedbackProvider } from "../ui/primitives";
+import { BomPage } from "../features/bom/BomPage";
+import { FgPage } from "../features/fg/FgPage";
+import { CustomersPage, BrandsPage, SuppliersPage } from "../features/parties/PartyPages";
+import { MaterialsPage } from "../features/materials/MaterialsPage";
+import { FormulasPage } from "../features/formulas/FormulasPage";
+import { PackagingsPage } from "../features/packagings/PackagingsPage";
 
 function useCurrentPage(): NavId {
   const base = routerBasepath(import.meta.env.BASE_URL);
@@ -48,6 +55,17 @@ function ShellRoute() {
   );
 }
 
+const PAGES: Partial<Record<NavId, () => ReactElement>> = {
+  fg: FgPage,
+  materials: MaterialsPage,
+  customers: CustomersPage,
+  brands: BrandsPage,
+  suppliers: SuppliersPage,
+  formulas: FormulasPage,
+  packagings: PackagingsPage,
+  bom: BomPage,
+};
+
 function Page() {
   const session = useSession();
   const current = useCurrentPage();
@@ -55,6 +73,8 @@ function Page() {
   if (session.state === "signedIn" && !canOpenRoute(current, session.role)) {
     return <p role="alert">This page is restricted to Admin.</p>;
   }
+  const Comp = PAGES[current];
+  if (Comp) return <Comp />;
   return (
     <>
       <h1>{item?.label ?? "Dashboard"}</h1>

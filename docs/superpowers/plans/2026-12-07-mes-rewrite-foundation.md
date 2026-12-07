@@ -1956,3 +1956,7 @@ git commit -m "Web: CI checks and GitHub Pages preview at /next/"
 3. Plan 4 — Production, QA/QC, Logistics.
 4. Plan 5 — Settings, Users, Audit, Recode + SKU tools, OCR UI integration.
 5. Plan 6 — Parity e2e, print diffs, cutover and legacy removal.
+
+## Completed
+
+- Plan 2 (Store + Master Data) complete on 2026-12-07: store port, sync mappers/transport, sync engine replace-all, master pages for F/G, materials, parties, formulas, packaging and BOM.
