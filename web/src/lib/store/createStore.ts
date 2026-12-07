@@ -302,9 +302,11 @@ export type MasterKind = keyof MasterMap;
 export function createStore(opts: {
   storage?: StorageLike;
   seed?: () => Db;
+  download?: (filename: string, text: string, mime?: string) => void;
 } = {}) {
   const storage = opts.storage ?? window.localStorage;
   const seedFn = opts.seed ?? seed;
+  const download = opts.download ?? Engine.download;
   let db: Db;
   let sync: StoreSync | null = null;
   let version = 0;
@@ -338,6 +340,36 @@ export function createStore(opts: {
     db.meta.user = user;
     storage.setItem(STORE_KEY, JSON.stringify(db));
     notify();
+  }
+  function saveSettings(user: Meta["user"], expWarnDays: number): void {
+    const days = Math.max(1, Math.round(Number(expWarnDays) || 90));
+    const name = String(user.name || "").trim() || "User";
+    db.meta.user = { name, email: String(user.email || "").trim(), role: user.role };
+    db.meta.expWarnDays = days;
+    audit("UPDATE", "Settings", `user ${name} (${user.role}), NA warning ${days} days`);
+    save();
+  }
+  function exportJSON(): string {
+    const text = JSON.stringify(db, null, 2);
+    download(`astoria-fg-suite-backup-${Engine.todayISO()}.json`, text, "application/json");
+    return text;
+  }
+  function importJSON(text: string): void {
+    let obj: unknown;
+    try { obj = JSON.parse(text); } catch { throw new Error("Not a valid backup file"); }
+    const rec = obj as Partial<Db>;
+    if (!rec || !Array.isArray(rec.fgs) || !Array.isArray(rec.materials)) {
+      throw new Error("Not a valid backup file");
+    }
+    hydrate(rec as Db);
+    audit("IMPORT", "Database", "Full backup restored");
+    sync?.markAll();
+    save();
+  }
+  function resetToSample(): void {
+    hydrate(seedFn());
+    sync?.markAll();
+    save();
   }
   function audit(action: string, entity: string, detail: string): AuditEntry {
     const entry: AuditEntry = {
@@ -1529,7 +1561,8 @@ export function createStore(opts: {
     },
     version: () => version,
     bindSync(next: StoreSync | null) { sync = next; },
-    setUser, save, hydrate, audit, nextSeq, uid, runExpiryAudit,
+    setUser, saveSettings, exportJSON, importJSON, resetToSample,
+    save, hydrate, audit, nextSeq, uid, runExpiryAudit,
     matMap, fgById, bomByFg,
     saveFG, deleteFG, reviseFG, reviseFormulaFG, revisePackagingFG, recodeFG,
     saveMaterial, deleteMaterial, saveMaster, deleteMaster, masterById,

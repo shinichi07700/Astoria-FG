@@ -9,6 +9,11 @@ export interface Meta {
   expWarnDays: number;
   lastExpiryAudit: string;
   fgStatus: Record<string, string>;
+  /* demo pipeline flags written by the Admin seed (Plan 5) */
+  demoLoaded?: boolean;
+  demoSoId?: string;
+  demoFgId?: string;
+  demoPackWoId?: string;
 }
 
 export const SEQ_KEYS = [
