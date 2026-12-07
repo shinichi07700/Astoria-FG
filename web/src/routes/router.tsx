@@ -7,6 +7,7 @@ import { LoginPage } from "../features/auth/LoginPage";
 import { AppShell } from "../ui/shell/AppShell";
 import { NAV, type NavId } from "../ui/shell/nav";
 import { canOpenRoute, routerBasepath } from "../lib/auth";
+import { CloudStoreProvider } from "../store/StoreProvider";
 
 function useCurrentPage(): NavId {
   const base = routerBasepath(import.meta.env.BASE_URL);
@@ -32,13 +33,15 @@ function ShellRoute() {
     return <LoginPage onSignedIn={() => navigate({ to: "/dashboard" })} />;
   }
   return (
-    <AppShell
-      role={session.role}
-      current={current}
-      onNavigate={(id) => navigate({ to: `/${id}` })}
-    >
-      <Outlet />
-    </AppShell>
+    <CloudStoreProvider user={{ name: session.user.email, email: session.user.email, role: session.role }}>
+      <AppShell
+        role={session.role}
+        current={current}
+        onNavigate={(id) => navigate({ to: `/${id}` })}
+      >
+        <Outlet />
+      </AppShell>
+    </CloudStoreProvider>
   );
 }
 

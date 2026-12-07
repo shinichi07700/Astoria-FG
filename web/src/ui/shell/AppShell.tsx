@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { canOpenNav, NAV, type NavId } from "./nav";
+import { SyncChip } from "../../store/StoreProvider";
 import "./shell.css";
 
 export function AppShell(props: {
@@ -31,6 +32,7 @@ export function AppShell(props: {
         })}
       </nav>
       <div className="shell__view">{props.children}</div>
+      <SyncChip />
     </div>
   );
 }
