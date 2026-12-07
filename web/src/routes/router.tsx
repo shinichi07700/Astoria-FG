@@ -8,6 +8,7 @@ import { AppShell } from "../ui/shell/AppShell";
 import { NAV, type NavId } from "../ui/shell/nav";
 import { canOpenRoute, routerBasepath } from "../lib/auth";
 import { CloudStoreProvider } from "../store/StoreProvider";
+import { FeedbackProvider } from "../ui/primitives";
 
 function useCurrentPage(): NavId {
   const base = routerBasepath(import.meta.env.BASE_URL);
@@ -19,7 +20,9 @@ function useCurrentPage(): NavId {
 function Root() {
   return (
     <SessionProvider>
-      <Outlet />
+      <FeedbackProvider>
+        <Outlet />
+      </FeedbackProvider>
     </SessionProvider>
   );
 }
