@@ -4,9 +4,10 @@ import { seed } from "./seed";
 import { exportCrosswalkCSV, exportMasterCSV } from "./csv";
 import {
   SEQ_KEYS,
-  type AuditEntry, type Bom, type Brand, type Calloff, type Customer, type Db, type Fg,
+  type AuditEntry, type Bom, type Brand, type Calloff, type ClearanceCheck, type ClearanceType,
+  type Customer, type Db, type Fg,
   type Formula, type FormulaLab, type FormulaMachine, type FormulaStab,
-  type InventoryLot, type InventoryTxn, type Material,
+  type InventoryLot, type InventoryTxn, type LineClearance, type Material,
   type Meta, type Mixer, type Packaging, type PurchaseOrder, type PurchaseReq, type RequestDoc,
   type SalesOrder, type SimRecord, type Staging, type Supplier, type WorkOrderBulk,
 } from "./types";
@@ -86,6 +87,17 @@ export interface StagingCreateInput {
   campaignNo?: string;
   fgId?: string;
   picks: StagingPick[];
+  date?: string;
+}
+
+export interface LineClearanceInput {
+  clearanceType?: ClearanceType;
+  woType?: "Bulk" | "Pack";
+  woId?: string;
+  woRef?: string;
+  campaignNo?: string;
+  checklist?: ClearanceCheck[];
+  note?: string;
   date?: string;
 }
 
@@ -774,6 +786,57 @@ export function createStore(opts: {
     save();
     return true;
   }
+  /* ---------- QA gates: line clearance (FR-QA-21/22/23) ---------- */
+  function lcById(id: string): LineClearance | null {
+    return db.lineClearances.find((x) => String(x.id) === String(id)) ?? null;
+  }
+  function clearancesFor(woId: string): LineClearance[] {
+    return db.lineClearances.filter((c) => String(c.woId) === String(woId));
+  }
+  function clearancePassed(woId: string, type: ClearanceType): boolean {
+    return db.lineClearances.some(
+      (c) => String(c.woId) === String(woId) && c.clearanceType === type && c.status === "Passed");
+  }
+  function createLineClearance(inp: LineClearanceInput): LineClearance {
+    const date = inp.date || Engine.todayISO();
+    const rec: LineClearance = {
+      id: uid("LC"),
+      clearanceNo: `LC/${Engine.romanMonth(date)}/${Engine.yearOf(date)}/${Engine.pad(nextSeq("lc"), 3)}`,
+      clearanceType: inp.clearanceType || "FR-QA-21", woType: inp.woType || "Bulk",
+      woId: inp.woId || "", woRef: inp.woRef || "", campaignNo: inp.campaignNo || "",
+      checklist: inp.checklist || [], status: "Open", qcSigner: "", qcTime: "", note: inp.note || "",
+    };
+    db.lineClearances.unshift(rec);
+    sync?.mark("t_line_clearance", rec.id);
+    audit("CREATE", "Line Clearance", `${rec.clearanceNo} ${rec.clearanceType} for ${rec.woRef || rec.woId}`);
+    save();
+    return rec;
+  }
+  function saveLineClearance(rec: LineClearance, isNew: boolean, oldId?: string | null): LineClearance {
+    replaceRow(db.lineClearances, "id", oldId || rec.id, rec, false);
+    audit(isNew ? "CREATE" : "UPDATE", "Line Clearance", `${rec.clearanceNo} ${rec.clearanceType} [${rec.status}]`);
+    if (!isNew && oldId && oldId !== rec.id) sync?.mark("t_line_clearance", oldId, "delete");
+    sync?.mark("t_line_clearance", rec.id);
+    save();
+    return rec;
+  }
+  function setClearanceStatus(id: string, status: string): boolean {
+    const lc = lcById(id);
+    if (!lc) return false;
+    const ok = createRbac(db.meta.user.role).canTransition("lineClearance", lc.status, status);
+    if (!ok) {
+      audit("DENY", "Line Clearance", `${lc.clearanceNo} - ${lc.status} \u2192 ${status} not allowed`);
+      save();
+      return false;
+    }
+    const from = lc.status;
+    lc.status = status;
+    if (status !== "Open") { lc.qcSigner = db.meta.user.email || db.meta.user.name; lc.qcTime = Engine.nowWIB(); }
+    audit("TRANSITION", "Line Clearance", `${lc.clearanceNo} ${lc.clearanceType} - ${from} \u2192 ${status}`);
+    sync?.mark("t_line_clearance", lc.id);
+    save();
+    return true;
+  }
   /* ---------- Simulation & request documents ---------- */
   function saveSim(rec: SimRecord): void {
     db.sims.unshift(rec);
@@ -883,6 +946,7 @@ export function createStore(opts: {
     poById, createPoFromPr, savePurchaseOrder, receivePoLine,
     lotById, saveLot, setLotStatus, reservedOnLot, releasedLots, fefoPick,
     stagingById, createStaging, dispenseStaging, cancelStaging,
+    lcById, clearancesFor, clearancePassed, createLineClearance, saveLineClearance, setClearanceStatus,
     saveSim, saveRequest,
     exportMasterCSV: exportMasterCsv, exportCrosswalkCSV: exportCrosswalkCsv,
   };
