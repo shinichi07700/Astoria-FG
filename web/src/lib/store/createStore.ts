@@ -1,6 +1,12 @@
 import { Engine } from "../engine";
 import { seed } from "./seed";
-import { SEQ_KEYS, type AuditEntry, type Db, type Fg, type Material, type Meta, type Bom } from "./types";
+import { exportCrosswalkCSV, exportMasterCSV } from "./csv";
+import {
+  SEQ_KEYS,
+  type AuditEntry, type Bom, type Brand, type Customer, type Db, type Fg,
+  type Formula, type FormulaLab, type FormulaMachine, type FormulaStab, type Material,
+  type Meta, type Mixer, type Packaging, type Supplier,
+} from "./types";
 
 export const STORE_KEY = "astoria_fg_suite_v1";
 
@@ -89,6 +95,34 @@ export function sortFgDescCompare(a: Fg, b: Fg): number {
   return String(a.deskripsi || "").localeCompare(String(b.deskripsi || ""), undefined, { sensitivity: "base" })
     || String(a.kodeFG || "").localeCompare(String(b.kodeFG || ""), undefined, { sensitivity: "base" });
 }
+
+interface MasterMap {
+  customer: Customer;
+  brand: Brand;
+  supplier: Supplier;
+  formula: Formula;
+  formulaLab: FormulaLab;
+  formulaStab: FormulaStab;
+  formulaMachine: FormulaMachine;
+  packaging: Packaging;
+  mixer: Mixer;
+}
+type MasterStore = "customers" | "brands" | "suppliers" | "formulas"
+  | "formulaLab" | "formulaStab" | "formulaMachine" | "packagings" | "mixers";
+
+const MASTER_CFG = {
+  customer: { table: "m_customer", store: "customers", label: "Master Customer", describe: (c: Customer) => `${c.id} ${c.name || ""}` },
+  brand: { table: "m_brand", store: "brands", label: "Master Brand", describe: (b: Brand) => `${b.id} ${b.name || ""}` },
+  supplier: { table: "m_supplier", store: "suppliers", label: "Master Supplier", describe: (s: Supplier) => `${s.id} ${s.name || ""}` },
+  formula: { table: "m_formula", store: "formulas", label: "Master Formula (FFS)", describe: (f: Formula) => `${f.id} kategori ${f.kategori || "-"} BJ ${f.bj || 1}` },
+  formulaLab: { table: "m_formula_lab", store: "formulaLab", label: "Formula Product Specification", describe: (r: FormulaLab) => `${r.id} ${r.specs.length} spec params (${r.status || "Draft"})` },
+  formulaStab: { table: "m_formula_stab", store: "formulaStab", label: "Formula Test Result", describe: (r: FormulaStab) => `${r.id} week ${r.weeksObserved || 0}/${r.weeksTotal || 0} (${r.status || "Draft"})` },
+  formulaMachine: { table: "m_formula_machine", store: "formulaMachine", label: "Formula Machine Setup", describe: (r: FormulaMachine) => `${r.id} ${r.mixerId || "-"} ${r.phases.length} phases (${r.status || "Draft"})` },
+  packaging: { table: "m_packaging", store: "packagings", label: "Master Packaging (FPS)", describe: (p: Packaging) => `${p.id} ${Engine.fmtNum(p.volumeMl || 0)} mL${p.fillTolPct ? ` ±${Engine.fmtNum(p.fillTolPct)}%` : ""}` },
+  mixer: { table: "m_mixer", store: "mixers", label: "Mixer catalogue", describe: (m: Mixer) => `${m.id} ${m.name || ""} ${m.capacityKg || 0} kg` },
+} satisfies Record<keyof MasterMap, { table: string; store: MasterStore; label: string; describe: (rec: never) => string }>;
+
+export type MasterKind = keyof MasterMap;
 
 export function createStore(opts: {
   storage?: StorageLike;
@@ -197,6 +231,185 @@ export function createStore(opts: {
     return db.boms.filter((b) => b.fgId === fgId).sort((a, b) => b.revision - a.revision)[0] ?? null;
   }
 
+  function replaceRow<T>(arr: T[], keyField: keyof T, oldKey: string, rec: T, atEnd: boolean): void {
+    const i = arr.findIndex((row) => String(row[keyField]) === String(oldKey));
+    if (i >= 0) { arr[i] = rec; return; }
+    if (atEnd) arr.push(rec); else arr.unshift(rec);
+  }
+  /* ---------- Master F/G ---------- */
+  function saveFG(rec: Fg, isNew: boolean, oldId?: string | null): Fg {
+    if (rec.brandId && rec.formulaId && rec.packagingId) {
+      const formula = masterById("formula", rec.formulaId);
+      const pack = masterById("packaging", rec.packagingId);
+      if (formula && !rec.app) rec.app = Engine.appOf(formula.kategori);
+      if (formula && !rec.form) rec.form = formula.dosageForm;
+      if (pack && !rec.nettoMl) rec.nettoMl = Number(pack.volumeMl) || 0;
+      if (pack && !rec.rev) rec.rev = Number(pack.revisi) || 1;
+      if (!rec.seq) rec.seq = Engine.seqFor(db.fgs, rec.brandId, rec.app, rec.form, rec.formulaId);
+      if (!rec.sizeLetter) rec.sizeLetter = Engine.sizeFor(db.fgs, rec.brandId, rec.app, rec.form, rec.seq, rec.nettoMl);
+      rec.kodeFG = Engine.skuCode({ brand: rec.brandId, app: rec.app, form: rec.form, seq: rec.seq, size: rec.sizeLetter, rev: rec.rev });
+      if (isNew) rec.id = rec.kodeFG;
+    } else {
+      rec.kodeFG = Engine.kodeFG(rec.ffs, rec.fps);
+      if (isNew) rec.id = `${rec.ffs || ""}|${rec.fps || ""}`;
+    }
+    rec.status = Engine.evaluateStatus(rec.formulaId || rec.ffs, rec.packagingId || rec.fps, rec.kodeNA, rec.tglExpire, rec.discontinue);
+    rec.diubahOleh = db.meta.user.email || db.meta.user.name;
+    rec.waktuUpdate = Engine.nowWIB();
+    replaceRow(db.fgs, "id", oldId || rec.id, rec, false);
+    audit(isNew ? "CREATE" : "UPDATE", "Master F/G", `${rec.kodeFG} (${rec.deskripsi}) - status ${rec.status}`);
+    if (!isNew && oldId && oldId !== rec.id) sync?.mark("fg_master", oldId, "delete");
+    sync?.mark("fg_master", rec.id);
+    save();
+    return rec;
+  }
+  function deleteFG(id: string): void {
+    const f = fgById(id);
+    db.fgs = db.fgs.filter((x) => x.id !== id);
+    if (f) audit("DELETE", "Master F/G", `${f.kodeFG} (${f.deskripsi})`);
+    sync?.mark("fg_master", id, "delete");
+    save();
+  }
+  function reviseFG(oldId: string, newFfs: string, newFps: string): Fg | null {
+    const old = fgById(oldId);
+    if (!old) return null;
+    const rec: Fg = JSON.parse(JSON.stringify(old)) as Fg;
+    rec.ffs = newFfs; rec.fps = newFps;
+    rec.id = `${newFfs}|${newFps}`;
+    rec.kodeNA = ""; rec.tglExpire = ""; rec.discontinue = false;
+    old.discontinue = true;
+    saveFG(old, false, oldId);
+    saveFG(rec, true, null);
+    audit("REVISION", "Master F/G", `${old.kodeFG} superseded by ${rec.kodeFG} (${rec.deskripsi}) - NA cleared for BPOM recertification`);
+    save();
+    return rec;
+  }
+  function reviseFormulaFG(oldId: string, newFormulaId: string): Fg | { error: "form" | "category" } | null {
+    const old = fgById(oldId);
+    const f = masterById("formula", newFormulaId);
+    if (!old || !f) return null;
+    if (!f.dosageForm) return { error: "form" };
+    if (Engine.appOf(f.kategori) !== old.app || f.dosageForm !== old.form) return { error: "category" };
+    old.formulaId = newFormulaId;
+    old.ffs = newFormulaId;
+    old.kodeNA = ""; old.tglExpire = "";
+    saveFG(old, false, oldId);
+    audit("REVISION", "Master F/G", `${old.kodeFG} formula revised to ${newFormulaId} - NA cleared for BPOM recertification`);
+    save();
+    return old;
+  }
+  function revisePackagingFG(oldId: string, newPackagingId: string): Fg | { error: "netto" | "rev" } | null {
+    const old = fgById(oldId);
+    const pack = masterById("packaging", newPackagingId);
+    if (!old || !pack) return null;
+    if (Number(pack.volumeMl) !== Number(old.nettoMl)) return { error: "netto" };
+    if ((Number(pack.revisi) || 1) <= old.rev) return { error: "rev" };
+    const rec: Fg = JSON.parse(JSON.stringify(old)) as Fg;
+    rec.packagingId = pack.id; rec.fps = pack.id;
+    rec.rev = Number(pack.revisi) || 1;
+    rec.kodeNA = ""; rec.tglExpire = ""; rec.discontinue = false;
+    old.discontinue = true;
+    saveFG(old, false, oldId);
+    saveFG(rec, true, null);
+    audit("REVISION", "Master F/G", `${old.kodeFG} superseded by ${rec.kodeFG} (packaging rev ${rec.rev}) - NA cleared for BPOM recertification`);
+    save();
+    return rec;
+  }
+  function recodeFG(id: string, seg: {
+    brand: string; app: string; form: string; seq: number; size: string; rev: number;
+    formulaId: string; packagingId: string; netto: number;
+  }): Fg | null {
+    const f = fgById(id);
+    if (!f) return null;
+    f.brandId = seg.brand; f.formulaId = seg.formulaId; f.packagingId = seg.packagingId;
+    f.ffs = seg.formulaId; f.fps = seg.packagingId;
+    f.app = seg.app; f.form = seg.form; f.seq = seg.seq; f.sizeLetter = seg.size;
+    f.nettoMl = seg.netto; f.rev = seg.rev;
+    f.legacyCode = f.kodeFG;
+    f.kodeFG = Engine.skuCode({ brand: seg.brand, app: seg.app, form: seg.form, seq: seg.seq, size: seg.size, rev: seg.rev });
+    f.status = Engine.evaluateStatus(f.formulaId, f.packagingId, f.kodeNA, f.tglExpire, f.discontinue);
+    f.diubahOleh = db.meta.user.email || db.meta.user.name;
+    f.waktuUpdate = Engine.nowWIB();
+    audit("RECODE", "Master F/G", `${f.legacyCode} -> ${f.kodeFG} (${f.deskripsi})`);
+    sync?.mark("fg_master", f.id);
+    save();
+    return f;
+  }
+  /* ---------- Material ---------- */
+  function saveMaterial(rec: Material, isNew: boolean, oldCode?: string | null): Material {
+    replaceRow(db.materials, "code", oldCode || rec.code, rec, true);
+    audit(isNew ? "CREATE" : "UPDATE", "Master Material",
+      `${rec.code} ${rec.name} (stock ${Engine.fmtNum(rec.stockQty)} ${rec.unit})`);
+    if (!isNew && oldCode && oldCode !== rec.code) sync?.mark("materials", oldCode, "delete");
+    sync?.mark("materials", rec.code);
+    save();
+    return rec;
+  }
+  function deleteMaterial(code: string): boolean {
+    const used = db.boms.some((b) => b.items.some((it) => it.materialCode === code));
+    if (used) return false;
+    const m = matMap()[code];
+    db.materials = db.materials.filter((x) => x.code !== code);
+    if (m) audit("DELETE", "Master Material", `${code} ${m.name}`);
+    sync?.mark("materials", code, "delete");
+    save();
+    return true;
+  }
+  /* ---------- pipeline masters ---------- */
+  function saveMaster<K extends MasterKind>(which: K, rec: MasterMap[K], isNew: boolean, oldId?: string | null): MasterMap[K] {
+    const cfg = MASTER_CFG[which];
+    const list = db[cfg.store] as unknown as MasterMap[K][];
+    const recId = (rec as unknown as { id: string }).id;
+    replaceRow(list, "id" as keyof MasterMap[K], oldId || recId, rec, true);
+    audit(isNew ? "CREATE" : "UPDATE", cfg.label, (cfg.describe as (r: MasterMap[K]) => string)(rec));
+    if (!isNew && oldId && oldId !== recId) sync?.mark(cfg.table, oldId, "delete");
+    sync?.mark(cfg.table, recId);
+    save();
+    return rec;
+  }
+  function deleteMaster(which: MasterKind, id: string): void {
+    const cfg = MASTER_CFG[which];
+    const list = db[cfg.store] as unknown as { id: string }[];
+    const rec = list.find((x) => String(x.id) === String(id));
+    db[cfg.store] = list.filter((x) => String(x.id) !== String(id)) as never;
+    if (rec) audit("DELETE", cfg.label, (cfg.describe as (r: never) => string)(rec as never));
+    sync?.mark(cfg.table, id, "delete");
+    save();
+  }
+  function masterById<K extends MasterKind>(which: K, id: string): MasterMap[K] | null {
+    const cfg = MASTER_CFG[which];
+    const list = db[cfg.store] as unknown as MasterMap[K][];
+    return list.find((r) => String((r as unknown as { id: string }).id) === String(id)) ?? null;
+  }
+  const customerById = (id: string) => masterById("customer", id);
+  const brandById = (id: string) => masterById("brand", id);
+  const supplierById = (id: string) => masterById("supplier", id);
+  const formulaById = (id: string) => masterById("formula", id);
+  const formulaLabById = (id: string) => masterById("formulaLab", id);
+  const formulaStabById = (id: string) => masterById("formulaStab", id);
+  const formulaMachineById = (id: string) => masterById("formulaMachine", id);
+  const packagingById = (id: string) => masterById("packaging", id);
+  const mixerById = (id: string) => masterById("mixer", id);
+  /* ---------- BOM ---------- */
+  function saveBOM(rec: Bom, isNew: boolean): Bom {
+    replaceRow(db.boms, "id", rec.id, rec, false);
+    const fg = fgById(rec.fgId);
+    audit(isNew ? "CREATE" : "UPDATE", "Bill of Material",
+      `${rec.noBom} rev ${rec.revision} for ${fg ? fg.kodeFG : rec.fgId} [${rec.status}] ${rec.items.length} lines`);
+    sync?.mark("boms", rec.id);
+    save();
+    return rec;
+  }
+  function deleteBOM(id: string): void {
+    const b = db.boms.find((x) => x.id === id);
+    db.boms = db.boms.filter((x) => x.id !== id);
+    if (b) audit("DELETE", "Bill of Material", b.noBom);
+    sync?.mark("boms", id, "delete");
+    save();
+  }
+  const exportMasterCsv = () => exportMasterCSV(db);
+  const exportCrosswalkCsv = () => exportCrosswalkCSV(db);
+
   return {
     get: () => db,
     subscribe(fn: () => void) {
@@ -207,6 +420,12 @@ export function createStore(opts: {
     bindSync(next: StoreSync | null) { sync = next; },
     setUser, save, hydrate, audit, nextSeq, uid, runExpiryAudit,
     matMap, fgById, bomByFg,
+    saveFG, deleteFG, reviseFG, reviseFormulaFG, revisePackagingFG, recodeFG,
+    saveMaterial, deleteMaterial, saveMaster, deleteMaster, masterById,
+    customerById, brandById, supplierById, formulaById, formulaLabById,
+    formulaStabById, formulaMachineById, packagingById, mixerById,
+    saveBOM, deleteBOM,
+    exportMasterCSV: exportMasterCsv, exportCrosswalkCSV: exportCrosswalkCsv,
   };
 }
 
