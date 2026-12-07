@@ -22,6 +22,7 @@ import { SimulationPage } from "../features/sim/SimulationPage";
 import { RequestsPage } from "../features/sim/RequestsPage";
 import { PurchasingPage } from "../features/purchasing/PurchasingPage";
 import { WarehousePage } from "../features/warehouse/WarehousePage";
+import { ProductionPage } from "../features/production/ProductionPage";
 
 function useCurrentPage(): NavId {
   const base = routerBasepath(import.meta.env.BASE_URL);
@@ -74,6 +75,7 @@ const PAGES: Partial<Record<NavId, () => ReactElement>> = {
   ppic: NettingPage,
   purchasing: PurchasingPage,
   warehouse: WarehousePage,
+  production: ProductionPage,
   sim: SimulationPage,
   requests: RequestsPage,
 };
