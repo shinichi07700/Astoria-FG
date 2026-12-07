@@ -8,7 +8,7 @@ import {
   type Formula, type FormulaLab, type FormulaMachine, type FormulaStab,
   type InventoryLot, type InventoryTxn, type Material,
   type Meta, type Mixer, type Packaging, type PurchaseOrder, type PurchaseReq, type RequestDoc,
-  type SalesOrder, type SimRecord, type Supplier, type WorkOrderBulk,
+  type SalesOrder, type SimRecord, type Staging, type Supplier, type WorkOrderBulk,
 } from "./types";
 
 export const STORE_KEY = "astoria_fg_suite_v1";
@@ -69,6 +69,24 @@ export interface ReceivePoData {
   halalRef?: string;
   msdsRef?: string;
   note?: string;
+}
+
+export interface StagingPick {
+  lotId: string;
+  lotNo?: string;
+  materialCode: string;
+  materialName?: string;
+  qty: number;
+  uom?: string;
+}
+
+export interface StagingCreateInput {
+  docType?: "FR-PP-01" | "FR-PP-04";
+  woId?: string;
+  campaignNo?: string;
+  fgId?: string;
+  picks: StagingPick[];
+  date?: string;
 }
 
 function emptySeq(): Record<string, number> {
@@ -622,6 +640,130 @@ export function createStore(opts: {
     save();
     return lot;
   }
+  /* ---------- inventory lots & QA gate ---------- */
+  function lotById(id: string): InventoryLot | null {
+    return db.inventoryLots.find((x) => String(x.id) === String(id)) ?? null;
+  }
+  function saveLot(rec: InventoryLot, isNew: boolean): InventoryLot {
+    replaceRow(db.inventoryLots, "id", rec.id, rec, false);
+    audit(isNew ? "CREATE" : "UPDATE", "Inventory Lot",
+      `${rec.materialCode} ${rec.lotNo || rec.id} x ${Engine.fmtNum(rec.qty, 2)} ${rec.uom} [${rec.status}]`);
+    sync?.mark("t_inventory_lot", rec.id);
+    save();
+    return rec;
+  }
+  function setLotStatus(id: string, status: string): boolean {
+    const lot = lotById(id);
+    if (!lot) return false;
+    if (!createRbac(db.meta.user.role).canTransition("lot", lot.status, status)) {
+      audit("DENY", "Inventory Lot",
+        `${lot.lotNo || lot.id} - ${lot.status} -> ${status} not allowed for ${db.meta.user.role}`);
+      save();
+      return false;
+    }
+    const from = lot.status;
+    lot.status = status;
+    if (status === "Rejected" && (Number(lot.qty) || 0) > 0) {
+      const qty = Number(lot.qty) || 0;
+      lot.qty = 0;
+      postTxn({
+        txnType: "ADJUST", materialCode: lot.materialCode, materialName: lot.materialName,
+        lotId: lot.id, qty: -qty, uom: lot.uom, refType: "QA", refId: lot.id,
+        note: `Rejected lot ${lot.lotNo || lot.id}`,
+      });
+    }
+    audit("TRANSITION", "Inventory Lot", `${lot.lotNo || lot.id} - ${from} -> ${status}`);
+    sync?.mark("t_inventory_lot", lot.id);
+    save();
+    return true;
+  }
+  function reservedOnLot(lotId: string): number {
+    return db.stagings.reduce(
+      (a, s) => (s.status === "Reserved" && String(s.lotId) === String(lotId) ? a + (Number(s.qty) || 0) : a), 0);
+  }
+  function releasedLots(code: string): InventoryLot[] {
+    return db.inventoryLots
+      .filter((l) => l.materialCode === code && l.status === "Released" && (Number(l.qty) || 0) > 0)
+      .slice()
+      .sort((a, b) => String(a.expiry || "9999-12-31").localeCompare(String(b.expiry || "9999-12-31"))
+        || String(a.receivedAt || "").localeCompare(String(b.receivedAt || ""))
+        || String(a.id).localeCompare(String(b.id)));
+  }
+  function fefoPick(code: string, qty: number): { picks: StagingPick[]; short: number } {
+    let need = Number(qty) || 0;
+    const picks: StagingPick[] = [];
+    releasedLots(code).forEach((lot) => {
+      if (need <= 0) return;
+      const free = Engine.round4((Number(lot.qty) || 0) - reservedOnLot(lot.id));
+      if (free <= 0) return;
+      const take = Math.min(free, need);
+      picks.push({
+        lotId: lot.id, lotNo: lot.lotNo, materialCode: lot.materialCode,
+        materialName: lot.materialName, qty: take, uom: lot.uom,
+      });
+      need = Engine.round4(need - take);
+    });
+    return { picks, short: Math.max(0, Engine.round4(need)) };
+  }
+  /* ---------- staging (FR-PP-01 / FR-PP-04) ---------- */
+  function stagingById(id: string): Staging | null {
+    return db.stagings.find((x) => String(x.id) === String(id)) ?? null;
+  }
+  function createStaging(inp: StagingCreateInput): { stagingNo: string; count: number } {
+    const date = inp.date || Engine.todayISO();
+    const stagingNo = Engine.noRequest("STG", nextSeq("staging"), date);
+    const mm = matMap();
+    let count = 0;
+    inp.picks.forEach((p) => {
+      if (!p || !p.lotId || !p.materialCode || !(Number(p.qty) > 0)) return;
+      const lot = lotById(p.lotId);
+      const m = mm[p.materialCode] ?? null;
+      const rec: Staging = {
+        id: uid("STG"), stagingNo, docType: inp.docType || "FR-PP-01",
+        woId: inp.woId || "", campaignNo: inp.campaignNo || "", fgId: inp.fgId || "",
+        materialCode: p.materialCode, materialName: p.materialName || lot?.materialName || m?.name || "",
+        lotId: p.lotId, lotNo: p.lotNo || lot?.lotNo || "",
+        qty: Number(p.qty) || 0, uom: p.uom || lot?.uom || m?.unit || "",
+        status: "Reserved", weighedBy: "", weighedAt: "", note: "",
+      };
+      db.stagings.unshift(rec);
+      sync?.mark("t_staging", rec.id);
+      count += 1;
+    });
+    audit("CREATE", "Staging", `${stagingNo} - ${count} pick line(s)`);
+    save();
+    return { stagingNo, count };
+  }
+  function dispenseStaging(id: string, weighedBy?: string): boolean {
+    const stg = stagingById(id);
+    if (!stg || stg.status !== "Reserved") return false;
+    stg.status = "Dispensed";
+    stg.weighedBy = weighedBy || db.meta.user.email || db.meta.user.name;
+    stg.weighedAt = Engine.nowWIB();
+    const lot = lotById(stg.lotId);
+    if (lot) {
+      lot.qty = Engine.round4((Number(lot.qty) || 0) - (Number(stg.qty) || 0));
+      sync?.mark("t_inventory_lot", lot.id);
+    }
+    postTxn({
+      txnType: "ISSUE", materialCode: stg.materialCode, materialName: stg.materialName,
+      lotId: stg.lotId, woId: stg.woId, qty: -(Number(stg.qty) || 0), uom: stg.uom,
+      refType: "STAGING", refId: stg.id, note: `Dispense ${stg.stagingNo}`,
+    });
+    audit("DISPENSE", "Staging", `${stg.stagingNo} - ${stg.materialCode} ${Engine.fmtNum(stg.qty, 2)} ${stg.uom}`);
+    sync?.mark("t_staging", stg.id);
+    save();
+    return true;
+  }
+  function cancelStaging(id: string): boolean {
+    const stg = stagingById(id);
+    if (!stg || stg.status !== "Reserved") return false;
+    stg.status = "Cancelled";
+    audit("CANCEL", "Staging", `${stg.stagingNo} - ${stg.materialCode} ${Engine.fmtNum(stg.qty, 2)} ${stg.uom}`);
+    sync?.mark("t_staging", stg.id);
+    save();
+    return true;
+  }
   /* ---------- Simulation & request documents ---------- */
   function saveSim(rec: SimRecord): void {
     db.sims.unshift(rec);
@@ -729,6 +871,8 @@ export function createStore(opts: {
     soById, saveSalesOrder, transitionSO, deleteSalesOrder, savePpicRun,
     txnById, sohOf, openingOf, allocatedOf, availableOf, ledgerFor, postTxn,
     poById, createPoFromPr, savePurchaseOrder, receivePoLine,
+    lotById, saveLot, setLotStatus, reservedOnLot, releasedLots, fefoPick,
+    stagingById, createStaging, dispenseStaging, cancelStaging,
     saveSim, saveRequest,
     exportMasterCSV: exportMasterCsv, exportCrosswalkCSV: exportCrosswalkCsv,
   };
