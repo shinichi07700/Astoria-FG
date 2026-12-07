@@ -6,6 +6,8 @@
 
 > **Revision 2026-12-07 (user decision):** the staging project is dropped — there is no real business data in the database yet, so the rewrite targets production (`txruugumfhnnqimvrmsp`) directly. Migrations 015–019 were applied to production on 2026-12-07; 020 was already applied. The preview at `/next/` therefore points at production; that is accepted until cutover.
 
+> **Revision 2026-12-07 (key rotation):** the project moved to asymmetric JWT signing keys and the legacy HS256 anon key was revoked, which briefly broke the live app. The publishable key (`sb_publishable_…`) now lives in `assets/js/supabase-config.js` and `web/.env.local`. GitHub secrets `SUPABASE_URL`, `SUPABASE_ANON_KEY` (publishable) and `SUPABASE_PROJECT_REF` are set; `SUPABASE_ACCESS_TOKEN` is deliberately **not** set — an account-wide PAT in a public repo's secrets is not worth it, so the type-drift check stays skipped until a fine-grained token exists. Pages was switched to `build_type: workflow`, and the first Actions deploy went green with the preview at `/next/`.
+
 **Architecture:** New `web/` Vite + React 19 + TS app in this repo, served as a GitHub Pages preview at `<base>/next/` while the vanilla app stays at the root. Supabase access stays direct (PostgREST + RLS). The offline-first sync core is ported behind small injectable interfaces so it can be tested without a network. This plan covers foundation only; feature modules and print documents follow in Plan 2+.
 
 **Tech Stack:** Vite, React 19, TypeScript 5 (strict), TanStack Router, TanStack Query, supabase-js v2, Vitest + Testing Library, Playwright, plain CSS tokens, Supabase Edge Functions (Deno), GitHub Actions.
