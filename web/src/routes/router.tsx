@@ -1,0 +1,81 @@
+import {
+  createRootRoute, createRoute, createRouter, Navigate, Outlet,
+  useNavigate, useRouterState,
+} from "@tanstack/react-router";
+import { SessionProvider, useSession } from "../features/auth/SessionProvider";
+import { LoginPage } from "../features/auth/LoginPage";
+import { AppShell } from "../ui/shell/AppShell";
+import { NAV, type NavId } from "../ui/shell/nav";
+import { canOpenRoute, routerBasepath } from "../lib/auth";
+
+function useCurrentPage(): NavId {
+  const base = routerBasepath(import.meta.env.BASE_URL);
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const path = pathname.startsWith(base) ? pathname.slice(base.length) : pathname;
+  return (path.replace(/^\//, "") || "dashboard") as NavId;
+}
+
+function Root() {
+  return (
+    <SessionProvider>
+      <Outlet />
+    </SessionProvider>
+  );
+}
+
+function ShellRoute() {
+  const session = useSession();
+  const navigate = useNavigate();
+  const current = useCurrentPage();
+  if (session.state === "loading") return <p>Loading…</p>;
+  if (session.state === "signedOut") {
+    return <LoginPage onSignedIn={() => navigate({ to: "/dashboard" })} />;
+  }
+  return (
+    <AppShell
+      role={session.role}
+      current={current}
+      onNavigate={(id) => navigate({ to: `/${id}` })}
+    >
+      <Outlet />
+    </AppShell>
+  );
+}
+
+function Page() {
+  const session = useSession();
+  const current = useCurrentPage();
+  const item = NAV.find((n) => n.id === current);
+  if (session.state === "signedIn" && !canOpenRoute(current, session.role)) {
+    return <p role="alert">This page is restricted to Admin.</p>;
+  }
+  return (
+    <>
+      <h1>{item?.label ?? "Dashboard"}</h1>
+      <p>Module port pending — see the next implementation plan.</p>
+    </>
+  );
+}
+
+const rootRoute = createRootRoute({ component: Root });
+const shellRoute = createRoute({ getParentRoute: () => rootRoute, id: "shell", component: ShellRoute });
+const indexRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/",
+  component: () => <Navigate to="/dashboard" />,
+});
+const pageRoutes = NAV.map((n) =>
+  createRoute({ getParentRoute: () => shellRoute, path: `/${n.id}`, component: Page }),
+);
+const router = createRouter({
+  routeTree: rootRoute.addChildren([shellRoute.addChildren([indexRoute, ...pageRoutes])]),
+  basepath: routerBasepath(import.meta.env.BASE_URL),
+});
+
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: typeof router;
+  }
+}
+
+export { router };

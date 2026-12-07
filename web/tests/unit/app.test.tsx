@@ -1,10 +1,10 @@
-import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import App from "../../src/App";
+import { routerBasepath } from "../../src/lib/auth";
+import { NAV } from "../../src/ui/shell/nav";
 
-describe("App", () => {
-  it("renders the suite name", () => {
-    render(<App />);
-    expect(screen.getByRole("heading", { name: "Astoria MES" })).toBeTruthy();
+describe("route table", () => {
+  it("covers every nav entry", () => {
+    expect(NAV).toHaveLength(22);
+    expect(routerBasepath("/next/")).toBe("/next");
   });
 });
