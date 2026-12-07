@@ -22,3 +22,4 @@ desktop.ini
 
 # --- generated design/mockup reference images (large, local-only) ---
 vibe_images/
+supabase/.temp/
