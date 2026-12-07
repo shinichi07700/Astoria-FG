@@ -6,6 +6,52 @@ function mem() {
   return { getItem: (k: string) => m[k] ?? null, setItem: (k: string, v: string) => { m[k] = v; } };
 }
 
+describe("IPC records", () => {
+  it("resolves master limits and auto-fails a checkpoint outside its band", () => {
+    const store = createStore({ storage: mem() });
+    const db = store.get();
+    const formula = db.formulas.find((f) => f.id === "TO01MR03")!;
+    formula.phMin = 5;
+    formula.phMax = 6;
+    const pack = db.packagings.find((p) => p.id === "100200100")!;
+    pack.fillMinMl = 98;
+    pack.fillMaxMl = 102;
+
+    expect(store.ipcLimit("MSLSKLQ001A01", "ph")).toEqual({ min: 5, max: 6, unit: "pH" });
+    expect(store.ipcLimit("MSLSKLQ001A01", "fill")).toEqual({ min: 98, max: 102, unit: "ml" });
+    expect(store.ipcLimit("MSLSKLQ001A01", "seal")).toBeNull();
+
+    /* without an absolute band the nominal volume +/- tolerance applies */
+    pack.fillMinMl = null;
+    pack.fillMaxMl = null;
+    pack.volumeMl = 100;
+    pack.fillTolPct = 2;
+    expect(store.ipcLimit("MSLSKLQ001A01", "fill")).toEqual({ min: 98, max: 102, unit: "ml" });
+    pack.fillMinMl = 98;
+    pack.fillMaxMl = 102;
+
+    const fail = store.createIpcRecord({
+      woId: "WO-1", fgId: "MSLSKLQ001A01", date: "2026-12-07",
+      checks: [
+        { param: "ph", value: 7, unit: "pH", min: 5, max: 6 },
+        { param: "fill", value: 100, unit: "ml", min: 98, max: 102 },
+      ],
+    });
+    expect(fail.ipcNo).toBe("IPC/XII/2026/001");
+    expect(fail.checks[0].pass).toBe(false);
+    expect(fail.checks[1].pass).toBe(true);
+    expect(fail.result).toBe("Fail");
+    expect(fail.inspector).toBe("ppic@astoriaprima.co.id");
+
+    const nan = store.createIpcRecord({
+      woId: "WO-1", fgId: "MSLSKLQ001A01", date: "2026-12-07",
+      checks: [{ param: "ph", value: Number("abc"), unit: "pH", min: 5, max: 6 }],
+    });
+    expect(nan.result).toBe("Pass");
+    expect(store.ipcById(fail.id)?.result).toBe("Fail");
+  });
+});
+
 describe("line clearances", () => {
   it("numbers, signs and gates the FR-QA-21/22/23 checklist", () => {
     const store = createStore({ storage: mem() });

@@ -7,7 +7,7 @@ import {
   type AuditEntry, type Bom, type Brand, type Calloff, type ClearanceCheck, type ClearanceType,
   type Customer, type Db, type Fg,
   type Formula, type FormulaLab, type FormulaMachine, type FormulaStab,
-  type InventoryLot, type InventoryTxn, type LineClearance, type Material,
+  type InventoryLot, type InventoryTxn, type IpcCheck, type IpcRecord, type IpcType, type LineClearance, type Material,
   type Meta, type Mixer, type Packaging, type PurchaseOrder, type PurchaseReq, type RequestDoc,
   type SalesOrder, type SimRecord, type Staging, type Supplier, type WorkOrderBulk,
 } from "./types";
@@ -97,6 +97,18 @@ export interface LineClearanceInput {
   woRef?: string;
   campaignNo?: string;
   checklist?: ClearanceCheck[];
+  note?: string;
+  date?: string;
+}
+
+export interface IpcInput {
+  ipcType?: IpcType;
+  woId?: string;
+  woRef?: string;
+  campaignNo?: string;
+  fgId?: string;
+  checks?: IpcCheck[];
+  recordedAt?: string;
   note?: string;
   date?: string;
 }
@@ -837,6 +849,68 @@ export function createStore(opts: {
     save();
     return true;
   }
+  /* ---------- IPC record (FR-QA-25 / FR-QC-05 / process) ---------- */
+  function ipcById(id: string): IpcRecord | null {
+    return db.ipcRecords.find((x) => String(x.id) === String(id)) ?? null;
+  }
+  function ipcLimit(fgId: string, param: string): { min: number | null; max: number | null; unit: string } | null {
+    const bom = fgId ? bomByFg(fgId) : null;
+    if (!bom) return null;
+    if (param === "ph") {
+      const fm = bom.formulaId ? formulaById(bom.formulaId) : null;
+      if (!fm) return null;
+      const lo = fm.phMin === "" || fm.phMin == null ? null : Number(fm.phMin);
+      const hi = fm.phMax === "" || fm.phMax == null ? null : Number(fm.phMax);
+      return lo == null && hi == null ? null : { min: lo, max: hi, unit: "pH" };
+    }
+    if (param === "fill" || param === "weight") {
+      const pk = bom.packagingId ? packagingById(bom.packagingId) : null;
+      if (!pk) return null;
+      const fmin = pk.fillMinMl == null ? null : Number(pk.fillMinMl);
+      const fmax = pk.fillMaxMl == null ? null : Number(pk.fillMaxMl);
+      if (fmin != null && fmax != null && !isNaN(fmin) && !isNaN(fmax)) {
+        return { min: Engine.round4(fmin), max: Engine.round4(fmax), unit: "ml" };
+      }
+      const vol = Number(pk.volumeMl) || 0;
+      if (!vol) return null;
+      const tol = Number(pk.fillTolPct) || 0;
+      return {
+        min: Engine.round4(vol * (1 - tol / 100)),
+        max: Engine.round4(vol * (1 + tol / 100)),
+        unit: "ml",
+      };
+    }
+    return null;
+  }
+  function checkPass(c: IpcCheck): boolean {
+    const v = Number(c.value);
+    if (isNaN(v)) return c.pass !== false;
+    if (c.min != null && c.min !== "" && v < Number(c.min)) return false;
+    if (c.max != null && c.max !== "" && v > Number(c.max)) return false;
+    return true;
+  }
+  function saveIpcRecord(rec: IpcRecord, isNew: boolean, oldId?: string | null): IpcRecord {
+    (rec.checks || []).forEach((c) => { c.pass = checkPass(c); });
+    rec.result = (rec.checks || []).some((c) => c.pass === false) ? "Fail" : "Pass";
+    replaceRow(db.ipcRecords, "id", oldId || rec.id, rec, false);
+    audit(isNew ? "CREATE" : "UPDATE", "IPC Record", `${rec.ipcNo || rec.id} ${rec.ipcType} - ${rec.result}`);
+    if (!isNew && oldId && oldId !== rec.id) sync?.mark("t_ipc_record", oldId, "delete");
+    sync?.mark("t_ipc_record", rec.id);
+    save();
+    return rec;
+  }
+  function createIpcRecord(inp: IpcInput): IpcRecord {
+    const date = inp.date || Engine.todayISO();
+    const rec: IpcRecord = {
+      id: uid("IPC"),
+      ipcNo: `IPC/${Engine.romanMonth(date)}/${Engine.yearOf(date)}/${Engine.pad(nextSeq("ipc"), 3)}`,
+      ipcType: inp.ipcType || "FR-QA-25", woId: inp.woId || "", woRef: inp.woRef || "",
+      campaignNo: inp.campaignNo || "", fgId: inp.fgId || "", checks: inp.checks || [],
+      result: "Pass", inspector: db.meta.user.email || db.meta.user.name,
+      recordedAt: inp.recordedAt || Engine.nowWIB(), note: inp.note || "",
+    };
+    return saveIpcRecord(rec, true, null);
+  }
   /* ---------- Simulation & request documents ---------- */
   function saveSim(rec: SimRecord): void {
     db.sims.unshift(rec);
@@ -947,6 +1021,7 @@ export function createStore(opts: {
     lotById, saveLot, setLotStatus, reservedOnLot, releasedLots, fefoPick,
     stagingById, createStaging, dispenseStaging, cancelStaging,
     lcById, clearancesFor, clearancePassed, createLineClearance, saveLineClearance, setClearanceStatus,
+    ipcById, ipcLimit, createIpcRecord, saveIpcRecord,
     saveSim, saveRequest,
     exportMasterCSV: exportMasterCsv, exportCrosswalkCSV: exportCrosswalkCsv,
   };
