@@ -4,8 +4,8 @@ import { seed } from "./seed";
 import { exportCrosswalkCSV, exportMasterCSV } from "./csv";
 import {
   SEQ_KEYS,
-  type AuditEntry, type Bom, type Brand, type BtipTransfer, type Calloff, type ClearanceCheck, type ClearanceType,
-  type Customer, type Db, type Fg,
+  type AuditEntry, type BackflushLine, type Bom, type Brand, type BtipTransfer, type Calloff,
+  type ClearanceCheck, type ClearanceType, type Customer, type Db, type Fg, type FgReceipt, type FgTxn,
   type Formula, type FormulaLab, type FormulaMachine, type FormulaStab,
   type InventoryLot, type InventoryTxn, type IpcCheck, type IpcRecord, type IpcType, type LineClearance, type Material,
   type Meta, type Mixer, type Packaging, type PurchaseOrder, type PurchaseReq, type Release, type RequestDoc,
@@ -151,6 +151,20 @@ export interface ReleaseInput {
   note?: string;
   date?: string;
 }
+
+export interface FgReceiptInput {
+  woPackId?: string;
+  qty?: number | null;
+  batchLot?: string;
+  expiry?: string;
+  uom?: string;
+  kodeFg?: string;
+  producedAt?: string;
+  note?: string;
+  date?: string;
+}
+
+export interface FgPickLine { fgReceiptId: string; batchLot: string; kodeFg: string; qty: number; uom: string }
 
 function emptySeq(): Record<string, number> {
   const seq: Record<string, number> = {};
@@ -1143,6 +1157,156 @@ export function createStore(opts: {
   function releaseApproved(woPackId: string): boolean {
     return db.releases.some((r) => String(r.woPackId) === String(woPackId) && r.disposition === "Approved");
   }
+  /* ---------- FG ledger (Kartu Stock Barang Jadi) ---------- */
+  function fgTxnById(id: string): FgTxn | null {
+    return db.fgTxns.find((x) => String(x.id) === String(id)) ?? null;
+  }
+  function fgNet(kodeFg: string): number {
+    return db.fgTxns.reduce((a, t) => (t.kodeFg === kodeFg ? a + (Number(t.qty) || 0) : a), 0);
+  }
+  function fgSoh(kodeFg: string): number {
+    return Engine.round4(fgNet(kodeFg));
+  }
+  function postFgTxn(t: Partial<FgTxn>): FgTxn {
+    const rec: FgTxn = {
+      id: t.id || uid("FGT"), txnType: t.txnType || "RECEIPT",
+      fgId: t.fgId || "", kodeFg: t.kodeFg || "", fgReceiptId: t.fgReceiptId || "", doId: t.doId || "",
+      qty: Number(t.qty) || 0, uom: t.uom || "pcs",
+      refType: t.refType || "", refId: t.refId || "", note: t.note || "",
+      txnAt: t.txnAt || Engine.nowWIB(),
+    };
+    db.fgTxns.unshift(rec);
+    sync?.mark("t_fg_txn", rec.id);
+    return rec;
+  }
+  function fgLedgerFor(kodeFg: string): { txn: FgTxn; balance: number }[] {
+    const rows = db.fgTxns.filter((t) => t.kodeFg === kodeFg).slice()
+      .sort((a, b) => String(a.txnAt || "").localeCompare(String(b.txnAt || ""))
+        || String(a.id).localeCompare(String(b.id)));
+    let bal = 0;
+    return rows.map((t) => { bal = Engine.round4(bal + (Number(t.qty) || 0)); return { txn: t, balance: bal }; });
+  }
+
+  /* ---------- FG receipt / lot (FR-PR-02) ---------- */
+  function fgReceiptById(id: string): FgReceipt | null {
+    return db.fgReceipts.find((x) => String(x.id) === String(id)) ?? null;
+  }
+  function fgLotsFor(fgId: string): FgReceipt[] {
+    return db.fgReceipts
+      .filter((r) => String(r.fgId) === String(fgId) && (Number(r.qtyOnHand) || 0) > 0)
+      .sort((a, b) => String(a.producedAt || "").localeCompare(String(b.producedAt || ""))
+        || String(a.id).localeCompare(String(b.id)));
+  }
+  function fgReservedOnReceipt(receiptId: string): number {
+    const open: Record<string, boolean> = {};
+    db.deliveryOrders.forEach((d) => { if (d.status === "Open") open[String(d.id)] = true; });
+    return db.deliveryLines.reduce(
+      (a, l) => (open[String(l.doId)] && String(l.fgReceiptId) === String(receiptId) ? a + (Number(l.qty) || 0) : a), 0);
+  }
+  function fgAvailableOnReceipt(receiptId: string): number {
+    const r = fgReceiptById(receiptId);
+    if (!r) return 0;
+    return Math.max(0, Engine.round4((Number(r.qtyOnHand) || 0) - fgReservedOnReceipt(receiptId)));
+  }
+  function fgPick(fgId: string, qty: number): { picks: FgPickLine[]; short: number } {
+    let need = Number(qty) || 0;
+    const picks: FgPickLine[] = [];
+    if (need > 0) {
+      fgLotsFor(fgId).forEach((r) => {
+        if (need <= 0) return;
+        const take = Math.min(need, fgAvailableOnReceipt(r.id));
+        if (take > 0) {
+          picks.push({ fgReceiptId: r.id, batchLot: r.batchLot, kodeFg: r.kodeFg, qty: Engine.round4(take), uom: r.uom });
+          need = Engine.round4(need - take);
+        }
+      });
+    }
+    return { picks, short: Engine.round4(Math.max(0, need)) };
+  }
+  function backflushRequirement(fgId: string, fgQty: number, bulkWoId?: string): BackflushLine[] {
+    const bom = bomByFg(fgId);
+    if (!bom) return [];
+    const ex = Engine.explode(bom, Number(fgQty) || 0, matMap());
+    const dispensed: Record<string, number> = {};
+    db.stagings.forEach((s) => {
+      if (s.status === "Dispensed" && (!bulkWoId || String(s.woId) === String(bulkWoId))) {
+        dispensed[s.materialCode] = Engine.round4((dispensed[s.materialCode] || 0) + (Number(s.qty) || 0));
+      }
+    });
+    return ex.lines.map((l) => {
+      const req = Engine.round4(l.gross);
+      const dis = Engine.round4(dispensed[l.materialCode] || 0);
+      return {
+        materialCode: l.materialCode, materialName: l.name, section: l.section,
+        required: req, dispensed: dis, toIssue: Engine.round4(Math.max(0, req - dis)), uom: l.unit || "",
+      };
+    }).filter((r) => r.toIssue > 0);
+  }
+  function createFgReceipt(inp: FgReceiptInput): { receipt: FgReceipt } | { error: string } {
+    const pack = packWoById(inp.woPackId ?? "");
+    if (!pack) return { error: "Pack work order not found" };
+    if (!releaseApproved(pack.id)) return { error: "Only an APPROVED release (FR-QC-06) may be received into FG stock" };
+    if (db.fgReceipts.some((r) => String(r.woPackId) === String(pack.id))) {
+      return { error: "This pack work order has already been received into FG stock" };
+    }
+    const fg = fgById(pack.fgId);
+    const kodeFg = (fg && fg.kodeFG) || inp.kodeFg || pack.fgId || "";
+    const qty = Number(inp.qty != null ? inp.qty : pack.actualYield) || 0;
+    if (qty <= 0) return { error: "Received quantity must be greater than zero" };
+    const rel = db.releases.find((r) => String(r.woPackId) === String(pack.id) && r.disposition === "Approved") ?? null;
+    const date = inp.date || Engine.todayISO();
+    const rec: FgReceipt = {
+      id: uid("FGR"),
+      receiptNo: `FGR/${Engine.romanMonth(date)}/${Engine.yearOf(date)}/${Engine.pad(nextSeq("fgr"), 3)}`,
+      woPackId: pack.id, releaseId: rel ? rel.id : "", fgId: pack.fgId || "", kodeFg,
+      batchLot: inp.batchLot || (rel && rel.batchLot) || pack.bulkCode || "", campaignNo: pack.campaignNo || "",
+      qty, qtyOnHand: qty, uom: inp.uom || pack.outputUnit || "pcs",
+      expiry: inp.expiry || "", producedAt: inp.producedAt || Engine.nowWIB(),
+      receivedAt: date, receivedBy: db.meta.user.email || db.meta.user.name || "", backflush: [], note: inp.note || "",
+    };
+    backflushRequirement(pack.fgId, qty, pack.bulkWoId).forEach((r) => {
+      const picked = fefoPick(r.materialCode, r.toIssue);
+      const picks: { lotNo: string; lotId: string; qty: number }[] = [];
+      picked.picks.forEach((p) => {
+        const lot = lotById(p.lotId);
+        if (lot) {
+          lot.qty = Engine.round4(Math.max(0, (Number(lot.qty) || 0) - p.qty));
+          sync?.mark("t_inventory_lot", lot.id);
+        }
+        postTxn({
+          txnType: "ISSUE", materialCode: r.materialCode, materialName: r.materialName,
+          lotId: p.lotId, woId: pack.bulkWoId || "", qty: -p.qty, uom: p.uom,
+          refType: "BACKFLUSH", refId: rec.id, note: `Backflush FG receipt ${rec.receiptNo} lot ${p.lotNo || ""}`,
+        });
+        picks.push({ lotNo: p.lotNo || "", lotId: p.lotId, qty: p.qty });
+      });
+      r.issued = Engine.round4(picked.picks.reduce((a, p) => a + p.qty, 0));
+      r.short = picked.short;
+      r.picks = picks;
+      rec.backflush.push(r);
+    });
+    db.fgReceipts.unshift(rec);
+    sync?.mark("t_fg_receipt", rec.id);
+    postFgTxn({
+      txnType: "RECEIPT", fgId: rec.fgId, kodeFg, fgReceiptId: rec.id,
+      qty, uom: rec.uom, refType: "FG_RECEIPT", refId: rec.id,
+      note: `FG receipt ${rec.receiptNo} batch ${rec.batchLot || "-"}`,
+    });
+    audit("RECEIPT", "FG Receipt",
+      `${rec.receiptNo} ${kodeFg} + ${Engine.fmtNum(qty, 0)} ${rec.uom} (batch ${rec.batchLot || "-"}) from ` +
+      `${pack.woNo || pack.id}; backflushed ${rec.backflush.length} component line(s)`);
+    save();
+    return { receipt: rec };
+  }
+  function saveFgReceipt(rec: FgReceipt, isNew: boolean, oldId?: string | null): FgReceipt {
+    replaceRow(db.fgReceipts, "id", oldId || rec.id, rec, false);
+    audit(isNew ? "CREATE" : "UPDATE", "FG Receipt",
+      `${rec.receiptNo} ${rec.kodeFg} on-hand ${Engine.fmtNum(rec.qtyOnHand, 0)}`);
+    if (!isNew && oldId && oldId !== rec.id) sync?.mark("t_fg_receipt", oldId, "delete");
+    sync?.mark("t_fg_receipt", rec.id);
+    save();
+    return rec;
+  }
   /* ---------- Simulation & request documents ---------- */
   function saveSim(rec: SimRecord): void {
     db.sims.unshift(rec);
@@ -1258,6 +1422,9 @@ export function createStore(opts: {
     btipById, createBtipTransfer, saveBtipTransfer,
     packWoById, rendemenOf, createPackWo, saveWorkOrderPack, transitionPackWo,
     releaseById, createRelease, saveRelease, setReleaseDisposition, releaseApproved,
+    fgTxnById, fgNet, fgSoh, postFgTxn, fgLedgerFor,
+    fgReceiptById, fgLotsFor, fgReservedOnReceipt, fgAvailableOnReceipt, fgPick,
+    backflushRequirement, createFgReceipt, saveFgReceipt,
     saveSim, saveRequest,
     exportMasterCSV: exportMasterCsv, exportCrosswalkCSV: exportCrosswalkCsv,
   };
