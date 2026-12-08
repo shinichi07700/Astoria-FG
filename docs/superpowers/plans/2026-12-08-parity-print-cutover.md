@@ -385,7 +385,7 @@ git commit -m "test(web): legacy-vs-rewrite print parity harness"
 - Modify: `.github/workflows/web.yml`
 - Create: `web/public/404.html` (SPA deep-link fallback) or an assembly step that copies `dist/index.html` to `_site/404.html`
 
-- [ ] **Step 1: Flip the build base and assembly**
+- [x] **Step 1: Flip the build base and assembly** (shipped as `0c82da8`)
 
 ```yaml
       - name: Build cutover root
@@ -403,11 +403,11 @@ git commit -m "test(web): legacy-vs-rewrite print parity harness"
           cp -r assets _site/legacy/
 ```
 
-- [ ] **Step 2: Verify locally** with `npm run build -- --base=/FG/` + `npx vite preview --base /FG/`, and load `/FG/legacy/index.html` from the assembled `_site`.
+- [x] **Step 2: Verify locally** with `npm run build -- --base=/FG/` + `npx vite preview --base /FG/`, and load `/FG/legacy/index.html` from the assembled `_site`.
 
-- [ ] **Step 3: STOP.** Present the workflow diff and the assembled-site check to the user. Push only after explicit approval; watch the Pages run and smoke-test the root sign-in, a deep link (e.g. `/FG/settings`), and `/FG/legacy/`.
+- [x] **Step 3: STOP.** Present the workflow diff and the assembled-site check to the user. Push only after explicit approval; watch the Pages run and smoke-test the root sign-in, a deep link (e.g. `/FG/settings`), and `/FG/legacy/`.
 
-- [ ] **Step 4: Commit after approval**
+- [x] **Step 4: Commit after approval**
 
 ```bash
 git add .github/workflows/web.yml
