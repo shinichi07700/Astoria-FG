@@ -6,6 +6,7 @@ import { SYNC_LABEL, useDb, useStore, useSyncEngine, useSyncStatus } from "../..
 import { useSession, useSessionOps } from "../auth/SessionProvider";
 import { signOut, upsertProfile } from "../../lib/auth";
 import { ROLES } from "../../lib/rbac";
+import { buildDemoPipeline } from "../../lib/store/demoSeed";
 import {
   cutoffUtc, floorDate, fmtBytes, fmtOldest, loadAuditStats, pruneAudit, RETENTION_DAYS,
   type AuditStats,
@@ -211,6 +212,37 @@ export function SettingsPage() {
         <div className="btn-row" style={{ marginTop: 10 }}>
           <Btn variant="danger" onClick={prune}>Prune older entries</Btn>
         </div>
+      </Card>
+
+      <Card
+        title="Demo pipeline (end-to-end sample)"
+        actions={
+          <Btn
+            variant="primary"
+            onClick={() => confirm(
+              "Load the demo pipeline? This adds sample master data and documents to the current dataset.",
+              () => {
+                try {
+                  const res = buildDemoPipeline(store);
+                  toast(res.message || "Demo pipeline loaded", res.alreadyLoaded ? "err" : undefined);
+                } catch (e) {
+                  toast("Demo build failed: " + (e instanceof Error ? e.message : String(e)), "err");
+                }
+              },
+              "Load demo",
+            )}
+          >
+            Load demo pipeline
+          </Btn>
+        }
+      >
+        <p className="muted" style={{ margin: "0 0 10px", fontSize: 12.8, lineHeight: 1.6 }}>
+          Builds a fully-linked sample chain on top of the current data: a Master Customer, three Master
+          Suppliers (with the raw &amp; related materials linked to them), a Confirmed Sales Order, PPIC
+          netting (PR + call-off + campaign), Purchase Orders, received &amp; QA-released lots, staging,
+          line clearances, bulk mixing, a BTIP transfer, packing and an APPROVED release (FR-QC-06). It
+          stops at the approved packing WO so you can raise the FG receipt and the Surat Jalan live.
+        </p>
       </Card>
 
       <Card title="Business rules implemented (v1)">
