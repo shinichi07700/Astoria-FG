@@ -5,6 +5,7 @@ import {
 import { createStore, type StoreApi } from "../lib/store/createStore";
 import type { Db } from "../lib/store/types";
 import type { SyncStatus } from "../lib/sync/engine";
+import type { createSyncEngine } from "../lib/sync/engine";
 import { startCloudSync, type CloudUser } from "../lib/sync/bootstrap";
 import { getSupabase } from "../lib/supabase";
 import { createRbac } from "../lib/rbac";
@@ -20,10 +21,13 @@ export const SYNC_LABEL: Record<SyncStatus, string> = {
 
 const StoreContext = createContext<StoreApi | null>(null);
 const StatusContext = createContext<SyncStatus>("local");
+type SyncEngine = ReturnType<typeof createSyncEngine>;
+const EngineContext = createContext<SyncEngine | null | undefined>(undefined);
 
 export function CloudStoreProvider({ user, children }: { user: CloudUser; children: ReactNode }) {
   const [store] = useState(() => createStore());
   const [status, setStatus] = useState<SyncStatus>("local");
+  const [engine, setEngine] = useState<SyncEngine | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -32,6 +36,7 @@ export function CloudStoreProvider({ user, children }: { user: CloudUser; childr
       .then((result) => {
         if (cancelled) return;
         setStatus(result.pullFailed ? "offline" : result.engine.status());
+        setEngine(result.engine);
         detach = result.engine.onChange(setStatus);
       })
       .catch(() => { if (!cancelled) setStatus("offline"); });
@@ -40,7 +45,9 @@ export function CloudStoreProvider({ user, children }: { user: CloudUser; childr
 
   return (
     <StoreContext.Provider value={store}>
-      <StatusContext.Provider value={status}>{children}</StatusContext.Provider>
+      <EngineContext.Provider value={engine}>
+        <StatusContext.Provider value={status}>{children}</StatusContext.Provider>
+      </EngineContext.Provider>
     </StoreContext.Provider>
   );
 }
@@ -49,6 +56,12 @@ export function useStore(): StoreApi {
   const store = useContext(StoreContext);
   if (!store) throw new Error("useStore must be used inside CloudStoreProvider");
   return store;
+}
+
+export function useSyncEngine(): SyncEngine | null {
+  const engine = useContext(EngineContext);
+  if (engine === undefined) throw new Error("useSyncEngine must be used inside CloudStoreProvider");
+  return engine;
 }
 
 export function useDb(): Db {
