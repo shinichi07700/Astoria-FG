@@ -418,10 +418,10 @@ git commit -m "ci: serve the rewrite at the site root (legacy at /legacy/)"
 
 ### Task 6: Edge Function deployment (CHECKPOINT — production change)
 
-- [ ] **Step 1:** Set the secrets on project `txruugumfhnnqimvrmsp`: `N8N_OCR_URL`, `N8N_OCR_LAB_URL`, `N8N_OCR_STAB_URL`, `N8N_OCR_MACHINE_URL`, `N8N_OCR_TOKEN`, `APP_ORIGIN`.
-- [ ] **Step 2:** `supabase functions deploy formula-ocr` (code already hosts the `x-ocr-kind` routing and CORS header).
-- [ ] **Step 3:** Smoke-test each kind from the browser import button; confirm no token or webhook URL appears in client code or responses.
-- [ ] **Step 4:** STOP after deploy; report the smoke results. Rotation of the legacy `1234567890` token is a separate user decision.
+- [x] **Step 1:** Set the secrets on project `txruugumfhnnqimvrmsp`: `N8N_OCR_URL`, `N8N_OCR_LAB_URL`, `N8N_OCR_STAB_URL`, `N8N_OCR_MACHINE_URL`, `N8N_OCR_TOKEN`, `APP_ORIGIN`.
+- [x] **Step 2:** `supabase functions deploy formula-ocr` (code already hosts the `x-ocr-kind` routing and CORS header).
+- [x] **Step 3:** Smoke-test each kind from the browser import button; confirm no token or webhook URL appears in client code or responses. (2026-12-08: function endpoint tested with a real user JWT - formula 200 end-to-end; lab/stab/machine route to their upstreams but n8n returns 404 "not registered" until those workflows exist; 401 without auth; CORS pinned to the Pages origin; web bundle carries no token/URL.)
+- [x] **Step 4:** STOP after deploy; report the smoke results. Rotation of the legacy `1234567890` token is a separate user decision.
 
 ---
 
