@@ -7,7 +7,42 @@ describe("ocr client", () => {
   it("returns the function payload", async () => {
     const client = { functions: { invoke: vi.fn(async () => ({ data: { formulaCode: "FF01" }, error: null })) } };
     await expect(importPdf(client, file)).resolves.toEqual({ formulaCode: "FF01" });
-    expect(client.functions.invoke).toHaveBeenCalledWith("formula-ocr", { body: expect.any(FormData) });
+    expect(client.functions.invoke).toHaveBeenCalledWith("formula-ocr", {
+      body: expect.any(FormData),
+      headers: { "x-ocr-kind": "formula" },
+    });
+  });
+
+  it("forwards the document kind as a request header", async () => {
+    const client = { functions: { invoke: vi.fn(async () => ({ data: { ok: true }, error: null })) } };
+    await importPdf(client, file, { kind: "lab" });
+    expect(client.functions.invoke).toHaveBeenCalledWith("formula-ocr", {
+      body: expect.any(FormData),
+      headers: { "x-ocr-kind": "lab" },
+    });
+  });
+
+  it("rejects non-PDF files before invoking", async () => {
+    const client = { functions: { invoke: vi.fn() } };
+    const doc = new File(["x"], "formula.docx");
+    await expect(importPdf(client, doc)).rejects.toThrow(
+      "Only .pdf files are supported - convert the Word document to PDF first",
+    );
+    expect(client.functions.invoke).not.toHaveBeenCalled();
+  });
+
+  it("rejects files larger than 10 MB", async () => {
+    const client = { functions: { invoke: vi.fn() } };
+    const big = { name: "big.pdf", size: 11 * 1024 * 1024 } as File;
+    await expect(importPdf(client, big)).rejects.toThrow("The PDF is larger than 10 MB");
+    expect(client.functions.invoke).not.toHaveBeenCalled();
+  });
+
+  it("times out a stalled workflow", async () => {
+    const client = { functions: { invoke: vi.fn(() => new Promise<never>(() => {})) } };
+    await expect(importPdf(client, file, { timeoutMs: 1 })).rejects.toThrow(
+      "Timed out waiting for the OCR workflow - try again or enter the data manually",
+    );
   });
 
   it("surfaces function errors", async () => {

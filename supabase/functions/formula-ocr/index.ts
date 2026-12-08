@@ -2,7 +2,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const CORS = {
   "Access-Control-Allow-Origin": Deno.env.get("APP_ORIGIN") ?? "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-ocr-kind",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -21,9 +21,17 @@ Deno.serve(async (req) => {
   const { data, error } = await supabase.auth.getUser();
   if (error || !data.user) return json({ error: "invalid session" }, 401);
 
-  const upstreamUrl = Deno.env.get("N8N_OCR_URL");
+  const kindHeader = req.headers.get("x-ocr-kind") ?? "formula";
+  const kind = ["formula", "lab", "stab", "machine"].includes(kindHeader) ? kindHeader : "formula";
+  const envByKind: Record<string, string | undefined> = {
+    formula: Deno.env.get("N8N_OCR_URL"),
+    lab: Deno.env.get("N8N_OCR_LAB_URL"),
+    stab: Deno.env.get("N8N_OCR_STAB_URL"),
+    machine: Deno.env.get("N8N_OCR_MACHINE_URL"),
+  };
+  const upstreamUrl = envByKind[kind];
   const upstreamToken = Deno.env.get("N8N_OCR_TOKEN");
-  if (!upstreamUrl || !upstreamToken) return json({ error: "OCR is not configured" }, 503);
+  if (!upstreamUrl || !upstreamToken) return json({ error: `${kind} OCR is not configured` }, 503);
 
   const form = await req.formData();
   const upstream = await fetch(upstreamUrl, {
