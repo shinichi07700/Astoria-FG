@@ -247,11 +247,11 @@ git commit -m "feat(web): dashboard parity page"
 - [ ] **Step 1: Write the spec**
 
 Cases (all against the mocked cloud):
-1. **Admin dashboard** — `/dashboard`: `.hero-total` shows `16`; three `.dash-tile`; `BPOM & expiry watchlist` shows `MSLSKLQ001A01`; clicking `+ New F/G SKU` lands on `/fg`.
-2. **PPIC** — nav has no `Settings & Data`, `Master User`, `SKU Recode`; direct `/settings` shows `This page is restricted to Admin.` (route guard); dashboard still renders.
-3. **Marketing** — same nav absence; `/production` renders read-only (no `Start`/`Complete` buttons on seed data) and dashboard activity feed is present.
-4. **QA** — `/users` guard message; `Master Formula` has no `New formula` button.
-5. **Warehouse** — dashboard renders; `/ppic` shows read-only note already covered by the demand spec (do not duplicate).
+1. **Admin dashboard** — `/dashboard`: `.hero-total` shows `16`; three `.dash-tile`; the watchlist's first row (earliest expiry) is `SKDLPLS002A01`; clicking `+ New F/G SKU` lands on `/fg`.
+2. **PPIC** — nav has no `Settings & Data`, `Master User`, `SKU Recode`; direct `/settings` shows `This page is restricted to Admin.`; dashboard still renders; `/fg` has no `New F/G` button (read-only).
+3. **Marketing** — same nav absence; `/formulas` has no `New formula` button; dashboard feed shows the seed `CREATE Master F/G` entry.
+4. **QA** — `/users` guard message.
+5. **Warehouse** — dashboard renders with the three tiles.
 
 Pattern per role: `state.role = role; await page.goto(path)` (full reload re-reads the profile), as in the existing users test.
 
