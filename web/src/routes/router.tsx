@@ -26,6 +26,10 @@ import { WarehousePage } from "../features/warehouse/WarehousePage";
 import { ProductionPage } from "../features/production/ProductionPage";
 import { QaPage } from "../features/qa/QaPage";
 import { LogisticsPage } from "../features/logistics/LogisticsPage";
+import { AuditPage } from "../features/audit/AuditPage";
+import { SettingsPage } from "../features/settings/SettingsPage";
+import { UsersPage } from "../features/users/UsersPage";
+import { RecodePage } from "../features/recode/RecodePage";
 
 function useCurrentPage(): NavId {
   const base = routerBasepath(import.meta.env.BASE_URL);
@@ -67,7 +71,7 @@ function ShellRoute() {
   );
 }
 
-const PAGES: Partial<Record<NavId, () => ReactElement>> = {
+const PAGES: Partial<Record<NavId, () => ReactElement | null>> = {
   fg: FgPage,
   materials: MaterialsPage,
   customers: CustomersPage,
@@ -85,6 +89,10 @@ const PAGES: Partial<Record<NavId, () => ReactElement>> = {
   logistics: LogisticsPage,
   sim: SimulationPage,
   requests: RequestsPage,
+  recode: RecodePage,
+  audit: AuditPage,
+  users: UsersPage,
+  settings: SettingsPage,
 };
 
 function Page() {

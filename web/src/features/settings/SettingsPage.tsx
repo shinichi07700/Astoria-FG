@@ -26,9 +26,11 @@ export function SettingsPage() {
   const toast = useToast();
   const confirm = useConfirm();
 
-  const [name, setName] = useState(db.meta.user.name);
-  const [email, setEmail] = useState(db.meta.user.email);
-  const [role, setRole] = useState(db.meta.user.role);
+  /* Seed from the session: startCloudSync mirrors it into meta.user only after
+     mount, so db.meta still holds the previous acting user on the first render. */
+  const [name, setName] = useState(session.state === "signedIn" ? session.user.email : db.meta.user.name);
+  const [email, setEmail] = useState(session.state === "signedIn" ? session.user.email : db.meta.user.email);
+  const [role, setRole] = useState(session.state === "signedIn" ? session.role : db.meta.user.role);
   const [warn, setWarn] = useState(String(db.meta.expWarnDays || 90));
   const [stats, setStats] = useState<StatState>("loading");
   /* oxlint-disable-next-line react/purity -- retention floor is computed when the page opens */
