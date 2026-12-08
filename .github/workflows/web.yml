@@ -41,18 +41,19 @@ jobs:
         run: |
           bash scripts/gen-types.sh
           git diff --exit-code -- src/lib/database.types.ts
-      - name: Build preview
+      - name: Build rewrite at the site root
         env:
           VITE_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-        run: npm run build -- --base="/${{ github.event.repository.name }}/next/"
-      - name: Assemble site (legacy root + preview)
+        run: npm run build -- --base="/${{ github.event.repository.name }}/"
+      - name: Assemble site (rewrite root + legacy at /legacy/)
         working-directory: .
         run: |
-          mkdir -p _site/next
-          cp index.html _site/
-          cp -r assets _site/
-          cp -r web/dist/* _site/next/
+          mkdir -p _site/legacy
+          cp -r web/dist/* _site/
+          cp web/dist/index.html _site/404.html
+          cp index.html _site/legacy/
+          cp -r assets _site/legacy/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
