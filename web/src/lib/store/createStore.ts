@@ -606,13 +606,16 @@ export function createStore(opts: {
     let calloffCount = 0;
     let woCount = 0;
 
+    const mm = matMap();
     inp.prLines.forEach((l) => {
       if (!reqNo) reqNo = Engine.noRequest("PR", nextSeq("pr"), date);
+      const m = mm[l.materialCode] ?? { name: "", unit: "", supplier: "", supplierId: "" };
       const rec: PurchaseReq = {
         id: uid("PR"), reqNo, soId, fgId: inp.fgId || "",
-        materialCode: l.materialCode, materialName: l.name || "",
-        qty: l.orderQty, netQty: l.net, unit: l.unit || "", moq: l.moq || 0,
-        supplier: l.supplier || "", supplierId: l.supplierId || "", requiredBy: l.requiredBy || "", status: "Open",
+        materialCode: l.materialCode, materialName: l.name || m.name || "",
+        qty: l.orderQty, netQty: l.net, unit: l.unit || m.unit || "", moq: l.moq || 0,
+        supplier: l.supplier || m.supplier || "", supplierId: l.supplierId || m.supplierId || "",
+        requiredBy: l.requiredBy || "", status: "Open",
       };
       db.purchaseReqs.unshift(rec);
       sync?.mark("t_purchase_req", rec.id);

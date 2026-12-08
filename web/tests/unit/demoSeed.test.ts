@@ -32,7 +32,10 @@ describe("demo pipeline seed", () => {
 
     expect(db.customers.some((c) => c.id === CUST_ID)).toBe(true);
     expect(db.fgs.some((f) => f.id === DEMO_FG)).toBe(true);
-    expect(db.purchaseReqs.some((r) => r.soId === so?.id)).toBe(true);
+    const prs = db.purchaseReqs.filter((r) => r.soId === so?.id);
+    expect(prs.length).toBeGreaterThan(0);
+    expect(prs.every((r) => r.supplierId)).toBe(true);
+    expect(new Set(db.purchaseOrders.map((p) => p.poNo)).size).toBe(3);
     expect(db.calloffs.some((r) => r.soId === so?.id)).toBe(true);
     expect(db.workOrdersBulk.filter((w) => w.soId === so?.id)).toHaveLength(1);
     expect(db.inventoryLots.length).toBeGreaterThan(0);
