@@ -11,6 +11,7 @@ import { NAV, type NavId } from "../ui/shell/nav";
 import { canOpenRoute, routerBasepath } from "../lib/auth";
 import { CloudStoreProvider } from "../store/StoreProvider";
 import { FeedbackProvider } from "../ui/primitives";
+import { DashboardPage } from "../features/dashboard/DashboardPage";
 import { BomPage } from "../features/bom/BomPage";
 import { FgPage } from "../features/fg/FgPage";
 import { CustomersPage, BrandsPage, SuppliersPage } from "../features/parties/PartyPages";
@@ -72,6 +73,7 @@ function ShellRoute() {
 }
 
 const PAGES: Partial<Record<NavId, () => ReactElement | null>> = {
+  dashboard: DashboardPage,
   fg: FgPage,
   materials: MaterialsPage,
   customers: CustomersPage,
