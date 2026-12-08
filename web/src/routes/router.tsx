@@ -3,8 +3,9 @@ import {
   useNavigate, useRouterState,
 } from "@tanstack/react-router";
 import type { ReactElement } from "react";
-import { SessionProvider, useSession } from "../features/auth/SessionProvider";
+import { SessionProvider, useSession, useSessionOps } from "../features/auth/SessionProvider";
 import { LoginPage } from "../features/auth/LoginPage";
+import { ForcePasswordPage } from "../features/auth/ForcePasswordPage";
 import { AppShell } from "../ui/shell/AppShell";
 import { NAV, type NavId } from "../ui/shell/nav";
 import { canOpenRoute, routerBasepath } from "../lib/auth";
@@ -45,12 +46,14 @@ function Root() {
 
 function ShellRoute() {
   const session = useSession();
+  const ops = useSessionOps();
   const navigate = useNavigate();
   const current = useCurrentPage();
   if (session.state === "loading") return <p>Loading…</p>;
   if (session.state === "signedOut") {
     return <LoginPage onSignedIn={() => navigate({ to: "/dashboard" })} />;
   }
+  if (session.pwTemp || ops.recovery) return <ForcePasswordPage />;
   return (
     <CloudStoreProvider user={{ name: session.user.email, email: session.user.email, role: session.role }}>
       <AppShell

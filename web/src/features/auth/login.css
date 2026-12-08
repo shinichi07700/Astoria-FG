@@ -4,3 +4,5 @@
 .login input { padding: 9px 10px; border: 1px solid var(--line-strong); border-radius: 8px; font: inherit; }
 .login button { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 10px; font: inherit; font-weight: 600; cursor: pointer; }
 .login__error { color: var(--red); font-size: 12px; margin: 0; }
+.login__info { color: var(--accent-dark); font-size: 12px; margin: 0; }
+.login__link { background: transparent; color: var(--accent-dark); border: 0; padding: 0; font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; }

@@ -58,6 +58,20 @@ export function useDb(): Db {
   return store.get();
 }
 
+const noopSubscribe = () => () => {};
+const zeroVersion = () => 0;
+
+/* Same as useDb but tolerates a missing provider (shell chrome in isolated tests). */
+export function useOptionalDb(): Db | null {
+  const store = useContext(StoreContext);
+  useSyncExternalStore(
+    store ? store.subscribe : noopSubscribe,
+    store ? store.version : zeroVersion,
+    store ? store.version : zeroVersion,
+  );
+  return store ? store.get() : null;
+}
+
 export function useRbac(): ReturnType<typeof createRbac> {
   const session = useSession();
   const role = session.state === "signedIn" ? session.role : "PPIC";

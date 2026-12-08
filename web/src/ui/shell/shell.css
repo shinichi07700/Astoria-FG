@@ -15,3 +15,10 @@
 .sync-chip.offline { color: #b3261e; }
 .sync-chip.syncing { color: #9a6b00; }
 @media print { .sync-chip { display: none !important; } }
+.shell { grid-template-rows: auto 1fr; }
+.shell__top { grid-column: 1 / -1; display: flex; justify-content: flex-end; align-items: center; padding: 8px 16px; background: var(--card); border-bottom: 1px solid var(--line); }
+.account-chip { border: 1px solid var(--line-strong); background: #fff; border-radius: 999px; padding: 5px 12px; font-size: 12px; cursor: pointer; }
+.account-chip b { font-weight: 600; }
+.force-pass { min-height: 100vh; display: grid; place-items: center; background: var(--bg); padding: 24px; }
+.force-pass .card { max-width: 460px; width: 100%; }
+.password-panel { display: grid; gap: 10px; margin-top: 12px; }
