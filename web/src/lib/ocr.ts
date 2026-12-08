@@ -1,4 +1,4 @@
-type InvokeClient = {
+export type InvokeClient = {
   functions: {
     invoke(
       name: string,

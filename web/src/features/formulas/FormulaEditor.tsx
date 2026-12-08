@@ -1,16 +1,22 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Engine } from "../../lib/engine";
+import { importPdf } from "../../lib/ocr";
+import type { InvokeClient, OcrKind } from "../../lib/ocr";
+import { getSupabase } from "../../lib/supabase";
 import type { Formula, FormulaLab, FormulaMachine, FormulaStab, FormulaLine } from "../../lib/store/types";
 import { useDb, useStore } from "../../store/StoreProvider";
 import {
   Btn, ComboBox, Field, Modal, Select, TextArea, TextInput, useToast,
 } from "../../ui/primitives";
 import { emptyLab, emptyMachine, emptyStab, sumPct } from "./helpers";
+import { mapToFormulaDraft, mapToLabDraft, mapToMachineDraft, mapToStabDraft } from "./ocrDrafts";
 import { LabPane } from "./panes/LabPane";
 import { StabPane } from "./panes/StabPane";
 import { MachinePane } from "./panes/MachinePane";
 
 type Tab = "comp" | "lab" | "stab" | "machine";
+
+const KIND: Record<Tab, OcrKind> = { comp: "formula", lab: "lab", stab: "stab", machine: "machine" };
 
 const RM_CATS = /^(RM|PREMIX)/;
 
@@ -27,6 +33,9 @@ export function FormulaEditor({ row, isNew, onClose }: { row: Formula; isNew: bo
   const [lab, setLab] = useState<FormulaLab>(() => db.formulaLab.find((r) => r.id === row.id) ?? emptyLab(row.id));
   const [stab, setStab] = useState<FormulaStab>(() => db.formulaStab.find((r) => r.id === row.id) ?? emptyStab(row.id));
   const [machine, setMachine] = useState<FormulaMachine>(() => db.formulaMachine.find((r) => r.id === row.id) ?? emptyMachine(row.id));
+  const [importInfo, setImportInfo] = useState<{ kind: Tab; warnings: string[] } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const materialOpts: [string, string][] = db.materials
     .filter((m) => RM_CATS.test(m.category) && m.category !== "RM-EXT-SAMPLE")
@@ -45,6 +54,39 @@ export function FormulaEditor({ row, isNew, onClose }: { row: Formula; isNew: bo
   }
   function removeLine(i: number) {
     setFormula({ ...formula, lines: formula.lines.filter((_, j) => j !== i) });
+  }
+
+  /* Imports only fill the form - nothing is persisted until Save all. */
+  async function runImport(tabKind: Tab, file: File) {
+    setBusy(true);
+    try {
+      const payload = await importPdf(getSupabase() as unknown as InvokeClient, file, { kind: KIND[tabKind] });
+      if (tabKind === "comp") {
+        const { draft, warnings } = mapToFormulaDraft(payload, db);
+        setFormula((f) => ({
+          ...draft,
+          id: f.id || draft.id,
+          lines: draft.lines.length ? draft.lines : f.lines,
+        }));
+        setImportInfo({ kind: tabKind, warnings });
+      } else if (tabKind === "lab") {
+        const { draft, warnings } = mapToLabDraft(payload, db);
+        setLab({ ...draft, id: formula.id || draft.id });
+        setImportInfo({ kind: tabKind, warnings });
+      } else if (tabKind === "stab") {
+        const { draft, warnings } = mapToStabDraft(payload, db);
+        setStab({ ...draft, id: formula.id || draft.id });
+        setImportInfo({ kind: tabKind, warnings });
+      } else {
+        const { draft, warnings } = mapToMachineDraft(payload, db);
+        setMachine({ ...draft, id: formula.id || draft.id });
+        setImportInfo({ kind: tabKind, warnings });
+      }
+    } catch (err) {
+      toast(err instanceof Error ? err.message : String(err), "err");
+    } finally {
+      setBusy(false);
+    }
   }
 
   function save() {
@@ -73,14 +115,43 @@ export function FormulaEditor({ row, isNew, onClose }: { row: Formula; isNew: bo
   return (
     <Modal wide title={isNew ? "New formula (FFS)" : `Edit formula ${row.id}`} onClose={onClose}
       actions={[{ label: "Save all", cls: "primary", onClick: save }]}>
-      <div className="btn-row" style={{ marginBottom: 10 }}>
-        <Btn onClick={() => setTab("comp")}>{tab === "comp" ? "▸ " : ""}Composition</Btn>
-        <Btn onClick={() => setTab("lab")}>{hasLab ? "✓ " : "— "}Lab specification</Btn>
-        <Btn onClick={() => setTab("stab")}>{hasStab ? "✓ " : "— "}Stability</Btn>
-        <Btn onClick={() => setTab("machine")}>{hasMachine ? "✓ " : "— "}Machine setup</Btn>
+      <div className="btn-row" style={{ marginBottom: 10, alignItems: "center" }}>
+        <Btn onClick={() => setTab("comp")} disabled={busy}>{tab === "comp" ? "▸ " : ""}Composition</Btn>
+        <Btn onClick={() => setTab("lab")} disabled={busy}>{hasLab ? "✓ " : "— "}Lab specification</Btn>
+        <Btn onClick={() => setTab("stab")} disabled={busy}>{hasStab ? "✓ " : "— "}Stability</Btn>
+        <Btn onClick={() => setTab("machine")} disabled={busy}>{hasMachine ? "✓ " : "— "}Machine setup</Btn>
+        <span style={{ marginLeft: "auto" }} />
+        <Btn onClick={() => fileRef.current?.click()} disabled={busy}>Import PDF</Btn>
+        <input ref={fileRef} type="file" accept=".pdf,application/pdf" style={{ display: "none" }}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) void runImport(tab, file);
+          }} />
       </div>
 
-      {tab === "comp" && (
+      {importInfo && (
+        <div className="import-banner">
+          <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
+            <div style={{ flex: 1 }}>
+              Imported from PDF - review before saving.
+              {importInfo.warnings.length > 0 && (
+                <ul>{importInfo.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
+              )}
+            </div>
+            <Btn onClick={() => setImportInfo(null)}>Dismiss</Btn>
+          </div>
+        </div>
+      )}
+
+      {busy && (
+        <div className="wm-importing">
+          <div className="spinner" />
+          <p>Parsing the PDF - usually 10-30 s</p>
+        </div>
+      )}
+
+      {!busy && tab === "comp" && (
         <>
           <div className="form-grid">
             <Field label="Formula code (FFS)"
@@ -142,9 +213,9 @@ export function FormulaEditor({ row, isNew, onClose }: { row: Formula; isNew: bo
         </>
       )}
 
-      {tab === "lab" && <LabPane value={lab} onChange={setLab} />}
-      {tab === "stab" && <StabPane value={stab} onChange={setStab} />}
-      {tab === "machine" && <MachinePane value={machine} onChange={setMachine} mixers={db.mixers} />}
+      {!busy && tab === "lab" && <LabPane value={lab} onChange={setLab} />}
+      {!busy && tab === "stab" && <StabPane value={stab} onChange={setStab} />}
+      {!busy && tab === "machine" && <MachinePane value={machine} onChange={setMachine} mixers={db.mixers} />}
     </Modal>
   );
 }
