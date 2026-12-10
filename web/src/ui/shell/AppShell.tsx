@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { canOpenNav, NAV, type NavId } from "./nav";
 import { SyncChip } from "../../store/StoreProvider";
-import { AccountChip } from "../../features/auth/AccountModal";
+import { AccountChip, SignOutButton } from "../../features/auth/AccountModal";
+import { Logo } from "../Logo";
 import "./shell.css";
 
 export function AppShell(props: {
@@ -14,7 +15,13 @@ export function AppShell(props: {
   let lastGroup = "";
   return (
     <div className="shell">
-      <header className="shell__top"><AccountChip /></header>
+      <header className="shell__top">
+        <Logo className="shell__brand" />
+        <div className="shell__top-right">
+          <AccountChip />
+          <SignOutButton />
+        </div>
+      </header>
       <nav className="shell__nav" aria-label="Main">
         {items.map((n) => {
           const showGroup = n.group !== lastGroup;

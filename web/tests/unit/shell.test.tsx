@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { AppShell } from "../../src/ui/shell/AppShell";
 import { canOpenNav } from "../../src/ui/shell/nav";
+import { FeedbackProvider } from "../../src/ui/primitives";
 
 describe("role-filtered navigation", () => {
   it("shows control pages to Admin only", () => {
@@ -15,11 +16,15 @@ describe("role-filtered navigation", () => {
 
   it("renders Admin control entries and hides them for PPIC", () => {
     const { rerender } = render(
-      <AppShell role="Admin" current="dashboard" onNavigate={vi.fn()}>view</AppShell>,
+      <FeedbackProvider>
+        <AppShell role="Admin" current="dashboard" onNavigate={vi.fn()}>view</AppShell>
+      </FeedbackProvider>,
     );
     expect(screen.getByRole("button", { name: "Settings & Data" })).toBeTruthy();
     rerender(
-      <AppShell role="PPIC" current="dashboard" onNavigate={vi.fn()}>view</AppShell>,
+      <FeedbackProvider>
+        <AppShell role="PPIC" current="dashboard" onNavigate={vi.fn()}>view</AppShell>
+      </FeedbackProvider>,
     );
     expect(screen.queryByRole("button", { name: "Settings & Data" })).toBeNull();
   });

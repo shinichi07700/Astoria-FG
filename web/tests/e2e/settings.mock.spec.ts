@@ -172,6 +172,21 @@ test("recode shows the empty state on the 13-char scheme", async ({ page }) => {
   await expect(page.getByText("Nothing to recode - every SKU is on the 13-char scheme.")).toBeVisible();
 });
 
+test("topbar carries the brand and sign out returns to the login page", async ({ page }) => {
+  await mockCloud(page);
+  await page.goto("/settings");
+  await expect(page.getByRole("heading", { name: "Settings & Data" })).toBeVisible();
+  await expect(page.locator(".shell__brand")).toBeVisible();
+
+  await page.locator(".signout-btn").click();
+  const modal = page.locator(".modal");
+  await expect(modal).toContainText("Queued local changes stay on this device.");
+  await modal.getByRole("button", { name: "Sign out" }).click();
+
+  await expect(page.getByRole("heading", { name: "Manufacturing Execution Suite" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "PT. Astoria Prima - Cosmetics Manufacture" })).toBeVisible();
+});
+
 test("PDF import fills the composition tab without saving", async ({ page }) => {
   await mockCloud(page);
   const external: string[] = [];

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Modal, useToast } from "../../ui/primitives";
+import { Modal, useConfirm, useToast } from "../../ui/primitives";
 import { signOut } from "../../lib/auth";
 import { useOptionalDb } from "../../store/StoreProvider";
 import { useSession } from "./SessionProvider";
@@ -45,5 +45,25 @@ export function AccountChip() {
       </button>
       {open && <AccountModal onClose={() => setOpen(false)} />}
     </>
+  );
+}
+
+export function SignOutButton() {
+  const session = useSession();
+  const confirm = useConfirm();
+  const toast = useToast();
+  if (session.state !== "signedIn") return null;
+  return (
+    <button
+      type="button"
+      className="signout-btn"
+      onClick={() => confirm(
+        "Sign out of the cloud account? Queued local changes stay on this device.",
+        () => { toast("Signing out…"); void signOut(); },
+        "Sign out",
+      )}
+    >
+      Sign out
+    </button>
   );
 }

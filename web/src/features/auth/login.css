@@ -1,8 +1,9 @@
 .login { max-width: 360px; margin: 12vh auto; background: var(--card); padding: 28px; border-radius: var(--radius); box-shadow: var(--shadow); display: grid; gap: 14px; }
-.login h1 { font-family: var(--serif); font-size: 24px; }
+.login__logo { width: 100%; max-width: 290px; height: auto; display: block; margin: 0 auto; }
+.login__title { font-family: var(--font); font-size: 11px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); text-align: center; margin: 0 0 4px; }
 .login label { display: grid; gap: 6px; font-size: 12px; color: var(--muted); }
 .login input { padding: 9px 10px; border: 1px solid var(--line-strong); border-radius: 8px; font: inherit; }
 .login button { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 10px; font: inherit; font-weight: 600; cursor: pointer; }
 .login__error { color: var(--red); font-size: 12px; margin: 0; }
 .login__info { color: var(--accent-dark); font-size: 12px; margin: 0; }
-.login__link { background: transparent; color: var(--accent-dark); border: 0; padding: 0; font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; }
+.login button.login__link { background: transparent; color: var(--accent-dark); border: 0; padding: 0; font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; text-decoration: underline; justify-self: center; }

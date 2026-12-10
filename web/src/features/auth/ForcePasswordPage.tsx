@@ -1,4 +1,5 @@
 import { upsertProfile } from "../../lib/auth";
+import { Logo } from "../../ui/Logo";
 import { useSession, useSessionOps } from "./SessionProvider";
 import { PasswordPanel } from "./PasswordPanel";
 
@@ -17,6 +18,7 @@ export function ForcePasswordPage() {
 
   return (
     <main className="force-pass">
+      <Logo className="force-pass__logo" />
       <section className="card">
         <div className="card-head"><h3>{ops.recovery ? "Reset your password" : "Set a new password"}</h3></div>
         <div className="card-body">
