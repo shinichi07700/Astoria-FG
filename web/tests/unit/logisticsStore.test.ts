@@ -79,10 +79,12 @@ describe("FG receipt and backflush", () => {
     rmLot(store);
     expect("receipt" in store.createFgReceipt({ woPackId: "WOP-1", date: "2026-12-07" })).toBe(true);
     expect(store.fgSoh("MSLSKLQ001A01")).toBe(1000);
+    store.get().fgTxns[0].txnAt = "2026-12-07 09:00:00";
 
     store.postFgTxn({
       txnType: "ISSUE", fgId: "MSLSKLQ001A01", kodeFg: "MSLSKLQ001A01",
       qty: -400, uom: "pcs", refType: "ADJUST", refId: "ADJ-1",
+      txnAt: "2026-12-07 09:00:01",
     });
     expect(store.fgSoh("MSLSKLQ001A01")).toBe(600);
     const rows = store.fgLedgerFor("MSLSKLQ001A01");
