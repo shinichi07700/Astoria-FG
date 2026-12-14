@@ -81,6 +81,7 @@ export function defaultCategoryForTab(tab: MaterialTabId): string {
 }
 
 export function materialCategoryLabel(code: string): string {
+  if (!code) return "—";
   const origin = originForCategory(code);
   if (origin) return ORIGIN_LABEL[origin];
   if (code === "PREMIX" || code === "SFG" || code === "AUX-QA") return "—";

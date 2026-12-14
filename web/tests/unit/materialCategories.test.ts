@@ -134,6 +134,7 @@ describe("simplified material category", () => {
     expect(materialCategoryLabel("SFG")).toBe("—");
     expect(materialCategoryLabel("AUX-QA")).toBe("—");
     expect(materialCategoryLabel("RM")).toBe("RM");
+    expect(materialCategoryLabel("")).toBe("—");
   });
 
   it("defaults a new material to its tab with internal origin", () => {
