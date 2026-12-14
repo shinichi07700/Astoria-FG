@@ -208,7 +208,9 @@ export function normalizeDb(raw: Partial<Db> | null | undefined): Db {
   const db: Db = {
     meta,
     fgs: (base.fgs ?? []) as Fg[],
-    materials: (base.materials ?? []) as Material[],
+    materials: ((base.materials ?? []) as Material[]).map((m) => ({
+      ...m, sediaan: m.sediaan ?? "", appearance: m.appearance ?? "", remark: m.remark ?? "",
+    })),
     customers: base.customers ?? [],
     brands: base.brands ?? [],
     suppliers: base.suppliers ?? [],

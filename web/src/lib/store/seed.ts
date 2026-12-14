@@ -1,7 +1,7 @@
 import type { Bom, BomItem, Brand, Customer, Db, Fg, Formula, Material, Mixer, Packaging } from "./types";
 
 function mat(code: string, name: string, category: string, unit: string, stockQty: number, supplier = "", stocked = true): Material {
-  return { code, name, category, unit, stockQty, stocked, supplier, supplierId: "", moq: 0, leadDays: 0, supplierLinks: [] };
+  return { code, name, category, unit, stockQty, stocked, supplier, supplierId: "", moq: 0, leadDays: 0, supplierLinks: [], sediaan: "", appearance: "", remark: "" };
 }
 
 function fg(brand: string, app: string, form: string, seq: number, size: string, rev: number, netto: number, oldFfs: string, oldFps: string, desc: string, na: string, exp: string, disc: boolean, user: string, time: string): Fg {

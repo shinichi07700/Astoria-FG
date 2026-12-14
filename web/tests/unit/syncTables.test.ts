@@ -212,6 +212,14 @@ describe("sync tables", () => {
     expect(all.find((t) => t.table.name === "fg_master")!.rows).toHaveLength(db.fgs.length);
   });
 
+  it("round-trips material sediaan, appearance and remark", () => {
+    const t = TABLES.find((x) => x.name === "materials")!;
+    const material = { ...seed().materials[0], sediaan: "Liquid", appearance: "White, Red", remark: "cool storage" };
+    const row = t.toRow(material);
+    expect(row).toMatchObject({ sediaan: "Liquid", appearance: "White, Red", remark: "cool storage" });
+    expect(t.fromRow(row)).toMatchObject({ sediaan: "Liquid", appearance: "White, Red", remark: "cool storage" });
+  });
+
   it("maps audit rows and the meta_kv payload", () => {
     const db = normalizeDb(seed());
     db.audit.unshift({ ts: "2026-12-07 10:00:00", user: "u@x", role: "QA", action: "X", entity: "E", detail: "d" });

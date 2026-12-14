@@ -59,6 +59,9 @@ export interface Material {
   moq: number;
   leadDays: number;
   supplierLinks: SupplierLink[];
+  sediaan: string;
+  appearance: string;
+  remark: string;
 }
 
 export interface Customer { id: string; name: string; address: string; pic: string; contact: string; terms: string }

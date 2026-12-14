@@ -717,11 +717,14 @@ export type Database = {
       }
       materials: {
         Row: {
+          appearance: string
           category: string
           code: string
           lead_days: number
           moq: number
           name: string
+          remark: string
+          sediaan: string
           stock_qty: number
           stocked: boolean
           supplier: string
@@ -732,11 +735,14 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          appearance?: string
           category?: string
           code: string
           lead_days?: number
           moq?: number
           name?: string
+          remark?: string
+          sediaan?: string
           stock_qty?: number
           stocked?: boolean
           supplier?: string
@@ -746,11 +752,14 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          appearance?: string
           category?: string
           code?: string
           lead_days?: number
           moq?: number
           name?: string
+          remark?: string
+          sediaan?: string
           stock_qty?: number
           stocked?: boolean
           supplier?: string

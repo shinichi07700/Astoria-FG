@@ -41,6 +41,7 @@ function matRow(m: Row): Row {
     stock_qty: num(m.stockQty), stocked: m.stocked !== false, supplier: str(m.supplier),
     moq: num(m.moq), lead_days: num(m.leadDays), supplier_id: nullable(m.supplierId),
     supplier_links: arr(m.supplierLinks),
+    sediaan: str(m.sediaan), appearance: str(m.appearance), remark: str(m.remark),
   };
 }
 function matFrom(r: Row): Row {
@@ -52,6 +53,7 @@ function matFrom(r: Row): Row {
     supplierId: primary.supplierId || str(r.supplier_id),
     moq: num(primary.moq) || num(r.moq), leadDays: num(primary.leadDays) || num(r.lead_days),
     supplierLinks: links,
+    sediaan: str(r.sediaan), appearance: str(r.appearance), remark: str(r.remark),
   };
 }
 function formulaRow(f: Row): Row {

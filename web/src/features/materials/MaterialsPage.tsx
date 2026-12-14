@@ -8,10 +8,14 @@ import {
 import {
   CATEGORY_LABEL, UOM_OPTIONS, categoryOptionsFor, defaultUnitForCategory,
 } from "../../lib/categories";
+import {
+  APPEARANCE_OPTIONS, parseAppearance, sediaanOptionsFor, toggleAppearance,
+} from "../../lib/materialOptions";
 
 const emptyMaterial = (): Material => ({
   code: "", name: "", category: "RM-INT", unit: "kg", stockQty: 0, stocked: true,
   supplier: "", supplierId: "", moq: 0, leadDays: 0, supplierLinks: [],
+  sediaan: "", appearance: "", remark: "",
 });
 
 export function MaterialsPage() {
@@ -35,6 +39,9 @@ export function MaterialsPage() {
     { label: "Code", render: (m) => m.code },
     { label: "Description", render: (m) => m.name },
     { label: "Category", render: (m) => <Tag>{CATEGORY_LABEL[m.category] ?? m.category}</Tag> },
+    { label: "Sediaan", render: (m) => m.sediaan || "—" },
+    { label: "Appearance", render: (m) => m.appearance || "—" },
+    { label: "Remark", render: (m) => m.remark || "—" },
     { label: "Unit", render: (m) => m.unit },
     { label: "On hand", cls: "num", render: (m) => <span style={{ color: m.stockQty <= 0 ? "#b3261e" : undefined }}>{m.stockQty}</span> },
     { label: "Stocked", render: (m) => m.stocked ? <Tag>Stocked</Tag> : <span className="hint">No</span> },
@@ -48,7 +55,7 @@ export function MaterialsPage() {
       label: "Actions",
       render: (m) => can ? (
         <div className="btn-row">
-          <Btn onClick={() => { setDraft({ ...m, supplierLinks: m.supplierLinks.map((l) => ({ ...l })) }); setOriginalCode(m.code); }}>Edit</Btn>
+          <Btn onClick={() => { setDraft({ ...m, sediaan: m.sediaan ?? "", appearance: m.appearance ?? "", remark: m.remark ?? "", supplierLinks: m.supplierLinks.map((l) => ({ ...l })) }); setOriginalCode(m.code); }}>Edit</Btn>
           <Btn variant="danger" onClick={() => confirm(`Delete material ${m.code}?`, () => {
             if (!store.deleteMaterial(m.code)) toast("Material is used in a BOM - cannot delete", "err");
             else toast("Material deleted", "ok");
@@ -116,6 +123,16 @@ export function MaterialsPage() {
                   ? (UOM_OPTIONS.some(([u]) => u === draft.unit) ? UOM_OPTIONS : [[draft.unit, draft.unit], ...UOM_OPTIONS])
                   : [["", "— select UOM —"], ...UOM_OPTIONS]} />
             </Field>
+            <Field label="Sediaan">
+              <Select value={draft.sediaan} onChange={(v) => setDraft({ ...draft, sediaan: v })}
+                options={sediaanOptionsFor(draft.sediaan)} />
+            </Field>
+            <Field label="Appearance" hint="Select one or more colours">
+              <AppearancePicker value={draft.appearance} onChange={(v) => setDraft({ ...draft, appearance: v })} />
+            </Field>
+            <Field label="Remark">
+              <TextInput value={draft.remark} onChange={(e) => setDraft({ ...draft, remark: e.target.value })} />
+            </Field>
             <Field label="On-hand quantity">
               <TextInput type="number" value={draft.stockQty} onChange={(e) => setDraft({ ...draft, stockQty: Number(e.target.value) })} />
             </Field>
@@ -138,6 +155,34 @@ export function MaterialsPage() {
           ))}
           <Btn onClick={addLink}>+ Add supplier link</Btn>
         </Modal>
+      )}
+    </>
+  );
+}
+
+function AppearancePicker(props: { value: string; onChange(v: string): void }) {
+  const [open, setOpen] = useState(false);
+  const selected = parseAppearance(props.value);
+  const options = [...APPEARANCE_OPTIONS, ...selected.filter((v) => !APPEARANCE_OPTIONS.includes(v))];
+  return (
+    <>
+      <button type="button" className="input"
+        style={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center", textAlign: "left", cursor: "pointer", minHeight: 34 }}
+        onClick={() => setOpen((o) => !o)}>
+        {selected.length === 0
+          ? <span className="hint">— select appearance —</span>
+          : selected.map((c) => <Tag key={c}>{c}</Tag>)}
+      </button>
+      {open && (
+        <div style={{ border: "1px solid var(--line-strong)", borderRadius: 8, padding: 6, maxHeight: 190, overflowY: "auto", display: "flex", flexDirection: "column", gap: 2, background: "var(--card)" }}>
+          {options.map((c) => (
+            <label key={c} className="check-row" style={{ marginBottom: 0, padding: "2px 4px" }}>
+              <input type="checkbox" checked={selected.includes(c)}
+                onChange={() => props.onChange(toggleAppearance(props.value, c))} />
+              <span>{c}</span>
+            </label>
+          ))}
+        </div>
       )}
     </>
   );
