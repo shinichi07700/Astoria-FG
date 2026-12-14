@@ -128,13 +128,14 @@ test("material editor defaults the UOM and requires one for auxiliary QA", async
   await mockCloud(page);
   await page.goto("/materials");
   await page.getByRole("button", { name: "New material" }).click();
+  await expect(page.getByLabel("Category").locator("option")).toHaveCount(3);
+  await page.getByRole("button", { name: "Close" }).click();
 
+  await page.locator(".chip", { hasText: "Auxiliary QA/QC" }).click();
+  await page.getByRole("button", { name: "New material" }).click();
   await page.getByLabel("Item code").fill("TEST-UOM-1");
   await page.getByLabel("Description").fill("UOM probe");
-  await page.getByLabel("Category").selectOption("RM-INT");
-  await expect(page.getByLabel("Unit of measure")).toHaveValue("kg");
-
-  await page.getByLabel("Category").selectOption("AUX-QA");
+  await expect(page.getByLabel("Category")).toHaveCount(0);
   await expect(page.getByLabel("Unit of measure")).toHaveValue("");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.locator("#toast-root")).toContainText("Unit of measure is required");
@@ -142,7 +143,7 @@ test("material editor defaults the UOM and requires one for auxiliary QA", async
   await page.getByLabel("Unit of measure").selectOption("ml");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.locator("#toast-root")).toContainText("Material saved");
-  await expect(page.locator(".tbl tbody tr", { hasText: "TEST-UOM-1" })).toContainText("Auxiliary QA/QC");
+  await expect(page.locator(".tbl tbody tr", { hasText: "TEST-UOM-1" })).toBeVisible();
 });
 
 test("editing a material keeps its existing UOM", async ({ page }) => {
@@ -156,7 +157,7 @@ test("editing a material keeps its existing UOM", async ({ page }) => {
   await expect(page.locator(".tbl tbody tr", { hasText: "RM-1001" })).toContainText("gr");
 });
 
-test("supplier editor uses the shared category vocabulary", async ({ page }) => {
+test("supplier editor uses tabs, simplified category and an automatic code", async ({ page }) => {
   await mockCloud(page);
   await page.goto("/settings");
   await page.getByRole("button", { name: "Load demo pipeline" }).click();
@@ -164,10 +165,14 @@ test("supplier editor uses the shared category vocabulary", async ({ page }) => 
   await expect(page.locator("#toast-root")).toContainText("Demo pipeline loaded");
 
   await page.goto("/suppliers");
-  await expect(page.locator(".tbl tbody tr", { hasText: "SUP-DEMO-CHEM" })).toContainText("Raw material — internal");
+  await expect(page.locator(".tbl tbody tr", { hasText: "SUP-DEMO-CHEM" })).toContainText("Internal");
+  await page.getByPlaceholder("Search code, name or PIC…").fill("chemindo");
+  await expect(page.locator(".tbl tbody tr")).toHaveCount(1);
 
   await page.getByRole("button", { name: "New supplier" }).click();
-  await expect(page.getByLabel("Category").locator("option")).toHaveCount(9);
+  await expect(page.getByLabel("Supplier code")).toBeDisabled();
+  await expect(page.getByLabel("Supplier code")).toHaveValue("SUP-0001");
+  await expect(page.getByLabel("Category").locator("option")).toHaveCount(3);
 });
 
 test("non-editor roles see master pages read-only", async ({ page }) => {

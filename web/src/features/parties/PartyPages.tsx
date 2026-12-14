@@ -6,7 +6,7 @@ import {
   useConfirm, useToast, type Col,
 } from "../../ui/primitives";
 import { MATERIAL_TABS, ORIGIN_OPTIONS, categoryFor, categoryOptionsFor, defaultCategoryForTab, materialCategoryLabel, materialTabFor, originForCategory, type MaterialOrigin, type MaterialTabId } from "../../lib/categories";
-import { partyError } from "./validate";
+import { nextSupplierCode, partyError } from "./validate";
 
 function actionButtons(can: boolean, onEdit: () => void, onDelete: () => void) {
   return can ? (
@@ -138,8 +138,8 @@ export function BrandsPage() {
 }
 
 /* ---------- suppliers ---------- */
-const emptySupplier = (category: string): Supplier => ({
-  id: "", name: "", address: "", pic: "", contact: "", terms: "Net 30", category,
+const emptySupplier = (category: string, id = ""): Supplier => ({
+  id, name: "", address: "", pic: "", contact: "", terms: "Net 30", category,
 });
 
 export function SuppliersPage() {
@@ -197,7 +197,7 @@ export function SuppliersPage() {
   return (
     <>
       <PageHead title="Master Supplier" sub={`${db.suppliers.length} suppliers`}
-        actions={can ? <Btn variant="primary" onClick={() => { setDraft(emptySupplier(defaultCategoryForTab(tab))); setOriginalId(null); }}>New supplier</Btn> : undefined} />
+        actions={can ? <Btn variant="primary" onClick={() => { setDraft(emptySupplier(defaultCategoryForTab(tab), nextSupplierCode(db.suppliers.map((s) => s.id)))); setOriginalId(null); }}>New supplier</Btn> : undefined} />
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
         {tabs.map((t) => (
           <Chip key={t.id} active={tab === t.id} onClick={() => setTab(t.id)}>
@@ -212,7 +212,10 @@ export function SuppliersPage() {
       {draft && (
         <Modal title={originalId ? `Edit ${originalId}` : `New ${activeTabLabel} supplier`} onClose={() => setDraft(null)} actions={[{ label: "Save", cls: "primary", onClick: save }]}>
           <div className="form-grid">
-            <Field label="Supplier code"><TextInput value={draft.id} onChange={(e) => setDraft({ ...draft, id: e.target.value })} /></Field>
+            <Field label="Supplier code" hint={originalId === null ? "Generated automatically" : undefined}>
+              <TextInput value={draft.id} disabled={originalId === null} readOnly={originalId === null}
+                onChange={(e) => setDraft({ ...draft, id: e.target.value })} />
+            </Field>
             <Field label="Name"><TextInput value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field>
             {(materialTabFor(draft.category) === "rm" || materialTabFor(draft.category) === "pkg") ? (
               <Field label="Category" hint="Internal, external or import">

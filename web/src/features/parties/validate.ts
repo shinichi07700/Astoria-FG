@@ -7,3 +7,12 @@ export function partyError(
   if (isNew && existing.some((x) => String(x.id) === rec.id.trim())) return "Code already exists";
   return null;
 }
+
+export function nextSupplierCode(existingIds: string[]): string {
+  let max = 0;
+  for (const id of existingIds) {
+    const m = /^SUP-(\d+)$/.exec(String(id).trim());
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return `SUP-${String(max + 1).padStart(4, "0")}`;
+}
