@@ -155,6 +155,14 @@ export function SuppliersPage() {
   const [originalId, setOriginalId] = useState<string | null>(null);
   const matCount = (id: string) =>
     db.materials.filter((m) => m.supplierId === id || m.supplierLinks.some((l) => l.supplierId === id)).length;
+  const linkedMaterials = draft
+    ? db.materials.flatMap((m) => {
+      const link = m.supplierLinks.find((l) => l.supplierId === draft.id);
+      if (link) return [{ m, moq: link.moq, leadDays: link.leadDays }];
+      if (m.supplierId === draft.id) return [{ m, moq: m.moq, leadDays: m.leadDays }];
+      return [];
+    }).sort((a, b) => a.m.code.localeCompare(b.m.code))
+    : [];
   const needle = q.trim().toLowerCase();
   const tabs: { id: MaterialTabId; label: string }[] = [
     ...MATERIAL_TABS,
@@ -232,6 +240,24 @@ export function SuppliersPage() {
             <Field label="Contact"><TextInput value={draft.contact} onChange={(e) => setDraft({ ...draft, contact: e.target.value })} /></Field>
             <Field label="Terms"><TextInput value={draft.terms} onChange={(e) => setDraft({ ...draft, terms: e.target.value })} /></Field>
           </div>
+          {originalId !== null && (
+            <>
+              <h4 style={{ margin: "14px 0 6px" }}>Linked materials <span className="hint">MOQ and lead time are set per material link in Master Material</span></h4>
+              <div style={{ maxHeight: 220, overflowY: "auto" }}>
+                <DataTable
+                  cols={[
+                    { label: "Code", render: (x) => x.m.code },
+                    { label: "Material", render: (x) => x.m.name },
+                    { label: "MOQ", cls: "num", render: (x) => String(x.moq) },
+                    { label: "Lead time (days)", cls: "num", render: (x) => String(x.leadDays) },
+                  ]}
+                  rows={linkedMaterials}
+                  getKey={(x) => x.m.code}
+                  emptyText="No materials linked to this supplier."
+                />
+              </div>
+            </>
+          )}
         </Modal>
       )}
     </>

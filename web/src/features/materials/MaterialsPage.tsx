@@ -175,14 +175,22 @@ export function MaterialsPage() {
             </Field>
           </div>
           <h4 style={{ margin: "14px 0 6px" }}>Supplier links <span className="hint">first row = primary supplier</span></h4>
+          {draft.supplierLinks.length > 0 && (
+            <div style={{ display: "flex", gap: 6, marginBottom: 4, alignItems: "center" }}>
+              <span className="hint" style={{ flex: 2 }}>Supplier</span>
+              <span className="hint" style={{ flex: 1 }}>MOQ (min order qty)</span>
+              <span className="hint" style={{ flex: 1 }}>Lead time (days)</span>
+              <span style={{ width: 30 }} />
+            </div>
+          )}
           {draft.supplierLinks.map((l, i) => (
             <div key={i} style={{ display: "flex", gap: 6, marginBottom: 6, alignItems: "center" }}>
               <div style={{ flex: 2 }}>
                 <ComboBox options={supplierOpts} value={l.supplierId} onChange={(v) => updateLink(i, { supplierId: v })} />
               </div>
-              <TextInput style={{ flex: 1 }} type="number" placeholder="MOQ" value={l.moq}
+              <TextInput style={{ flex: 1 }} type="number" aria-label="MOQ" placeholder="MOQ" value={l.moq}
                 onChange={(e) => updateLink(i, { moq: Number(e.target.value) })} />
-              <TextInput style={{ flex: 1 }} type="number" placeholder="Lead days" value={l.leadDays}
+              <TextInput style={{ flex: 1 }} type="number" aria-label="Lead time (days)" placeholder="Lead days" value={l.leadDays}
                 onChange={(e) => updateLink(i, { leadDays: Number(e.target.value) })} />
               <Btn onClick={() => removeLink(i)}>×</Btn>
             </div>
