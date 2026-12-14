@@ -2,10 +2,10 @@ import { useState } from "react";
 import type { Brand, Customer, Supplier } from "../../lib/store/types";
 import { useDb, useRbac, useStore } from "../../store/StoreProvider";
 import {
-  Btn, Card, DataTable, Field, Modal, PageHead, Select, TextInput, Tag,
+  Btn, Card, Chip, DataTable, Field, Modal, PageHead, Select, TextInput, Tag,
   useConfirm, useToast, type Col,
 } from "../../ui/primitives";
-import { CATEGORY_LABEL, categoryOptionsFor } from "../../lib/categories";
+import { MATERIAL_TABS, ORIGIN_OPTIONS, categoryFor, categoryOptionsFor, defaultCategoryForTab, materialCategoryLabel, materialTabFor, originForCategory, type MaterialOrigin, type MaterialTabId } from "../../lib/categories";
 import { partyError } from "./validate";
 
 function actionButtons(can: boolean, onEdit: () => void, onDelete: () => void) {
@@ -138,8 +138,8 @@ export function BrandsPage() {
 }
 
 /* ---------- suppliers ---------- */
-const emptySupplier = (): Supplier => ({
-  id: "", name: "", address: "", pic: "", contact: "", terms: "Net 30", category: "RM-INT",
+const emptySupplier = (category: string): Supplier => ({
+  id: "", name: "", address: "", pic: "", contact: "", terms: "Net 30", category,
 });
 
 export function SuppliersPage() {
@@ -149,16 +149,30 @@ export function SuppliersPage() {
   const toast = useToast();
   const confirm = useConfirm();
   const can = rbac.canEditMaster("suppliers");
+  const [q, setQ] = useState("");
+  const [tab, setTab] = useState<MaterialTabId>("rm");
   const [draft, setDraft] = useState<Supplier | null>(null);
   const [originalId, setOriginalId] = useState<string | null>(null);
-  const sorted = db.suppliers.slice().sort((a, b) => a.id.localeCompare(b.id));
   const matCount = (id: string) =>
     db.materials.filter((m) => m.supplierId === id || m.supplierLinks.some((l) => l.supplierId === id)).length;
+  const needle = q.trim().toLowerCase();
+  const tabs: { id: MaterialTabId; label: string }[] = [
+    ...MATERIAL_TABS,
+    ...(db.suppliers.some((s) => materialTabFor(s.category) === "other") ? [{ id: "other" as const, label: "Other" }] : []),
+  ];
+  const countFor = (id: MaterialTabId) => db.suppliers.filter((s) => materialTabFor(s.category) === id).length;
+  const activeTabLabel = tabs.find((t) => t.id === tab)?.label ?? "Supplier";
+  const sorted = db.suppliers.filter((s) =>
+    materialTabFor(s.category) === tab
+    && (!needle || s.id.toLowerCase().includes(needle) || s.name.toLowerCase().includes(needle) || s.pic.toLowerCase().includes(needle)),
+  ).slice().sort((a, b) => a.id.localeCompare(b.id));
 
   const cols: Col<Supplier>[] = [
     { label: "Code", render: (s) => s.id },
     { label: "Supplier", render: (s) => s.name },
-    { label: "Category", render: (s) => <Tag>{(CATEGORY_LABEL[s.category] ?? s.category) || "—"}</Tag> },
+    ...(tab === "premix" || tab === "sfg" || tab === "aux" ? [] : [
+      { label: "Category", render: (s: Supplier) => <Tag>{materialCategoryLabel(s.category)}</Tag> },
+    ]),
     { label: "PIC", render: (s) => s.pic },
     { label: "Contact", render: (s) => s.contact },
     { label: "Materials", render: (s) => String(matCount(s.id)) },
@@ -176,22 +190,40 @@ export function SuppliersPage() {
     const err = partyError(draft, db.suppliers, originalId === null);
     if (err) return toast(err, "err");
     store.saveMaster("supplier", { ...draft, id: draft.id.trim(), name: draft.name.trim() }, originalId === null, originalId);
+    setTab(materialTabFor(draft.category));
     setDraft(null); setOriginalId(null); toast("Supplier saved", "ok");
   }
 
   return (
     <>
       <PageHead title="Master Supplier" sub={`${db.suppliers.length} suppliers`}
-        actions={can ? <Btn variant="primary" onClick={() => { setDraft(emptySupplier()); setOriginalId(null); }}>New supplier</Btn> : undefined} />
-      <Card title="Suppliers" tight>
-        <DataTable cols={cols} rows={sorted} getKey={(s) => s.id} />
+        actions={can ? <Btn variant="primary" onClick={() => { setDraft(emptySupplier(defaultCategoryForTab(tab))); setOriginalId(null); }}>New supplier</Btn> : undefined} />
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
+        {tabs.map((t) => (
+          <Chip key={t.id} active={tab === t.id} onClick={() => setTab(t.id)}>
+            {t.label} ({countFor(t.id)})
+          </Chip>
+        ))}
+      </div>
+      <Card title={activeTabLabel}
+        actions={<TextInput placeholder="Search code, name or PIC…" value={q} onChange={(e) => setQ(e.target.value)} />} tight>
+        <DataTable cols={cols} rows={sorted} getKey={(s) => s.id} emptyText="No suppliers match." />
       </Card>
       {draft && (
-        <Modal title={originalId ? `Edit ${originalId}` : "New supplier"} onClose={() => setDraft(null)} actions={[{ label: "Save", cls: "primary", onClick: save }]}>
+        <Modal title={originalId ? `Edit ${originalId}` : `New ${activeTabLabel} supplier`} onClose={() => setDraft(null)} actions={[{ label: "Save", cls: "primary", onClick: save }]}>
           <div className="form-grid">
             <Field label="Supplier code"><TextInput value={draft.id} onChange={(e) => setDraft({ ...draft, id: e.target.value })} /></Field>
             <Field label="Name"><TextInput value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field>
-            <Field label="Category"><Select value={draft.category} onChange={(v) => setDraft({ ...draft, category: v })} options={categoryOptionsFor(draft.category)} /></Field>
+            {(materialTabFor(draft.category) === "rm" || materialTabFor(draft.category) === "pkg") ? (
+              <Field label="Category" hint="Internal, external or import">
+                <Select value={originForCategory(draft.category)} options={ORIGIN_OPTIONS}
+                  onChange={(v) => setDraft({ ...draft, category: categoryFor(materialTabFor(draft.category), v as MaterialOrigin) })} />
+              </Field>
+            ) : materialTabFor(draft.category) === "other" ? (
+              <Field label="Category">
+                <Select value={draft.category} onChange={(v) => setDraft({ ...draft, category: v })} options={categoryOptionsFor(draft.category)} />
+              </Field>
+            ) : null}
             <Field label="Address"><TextInput value={draft.address} onChange={(e) => setDraft({ ...draft, address: e.target.value })} /></Field>
             <Field label="PIC"><TextInput value={draft.pic} onChange={(e) => setDraft({ ...draft, pic: e.target.value })} /></Field>
             <Field label="Contact"><TextInput value={draft.contact} onChange={(e) => setDraft({ ...draft, contact: e.target.value })} /></Field>
