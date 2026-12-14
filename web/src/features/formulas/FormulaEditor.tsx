@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { Engine } from "../../lib/engine";
+import { FORMULA_CATEGORIES } from "../../lib/categories";
 import { importPdf } from "../../lib/ocr";
 import type { InvokeClient, OcrKind } from "../../lib/ocr";
 import { getSupabase } from "../../lib/supabase";
@@ -17,8 +18,6 @@ import { MachinePane } from "./panes/MachinePane";
 type Tab = "comp" | "lab" | "stab" | "machine";
 
 const KIND: Record<Tab, OcrKind> = { comp: "formula", lab: "lab", stab: "stab", machine: "machine" };
-
-const RM_CATS = /^(RM|PREMIX)/;
 
 export function FormulaEditor({ row, isNew, onClose }: { row: Formula; isNew: boolean; onClose(): void }) {
   const db = useDb();
@@ -38,7 +37,7 @@ export function FormulaEditor({ row, isNew, onClose }: { row: Formula; isNew: bo
   const fileRef = useRef<HTMLInputElement>(null);
 
   const materialOpts: [string, string][] = db.materials
-    .filter((m) => RM_CATS.test(m.category) && m.category !== "RM-EXT-SAMPLE")
+    .filter((m) => FORMULA_CATEGORIES.has(m.category))
     .map((m) => [m.code, `${m.code} — ${m.name}`]);
   const total = sumPct(formula.lines);
   const balanced = Math.abs(total - 100) < 0.01;

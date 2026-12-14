@@ -5,16 +5,8 @@ import {
   Btn, Card, DataTable, Field, Modal, PageHead, Select, TextInput, Tag,
   useConfirm, useToast, type Col,
 } from "../../ui/primitives";
+import { CATEGORY_LABEL, categoryOptionsFor } from "../../lib/categories";
 import { partyError } from "./validate";
-
-const SUP_CATS: [string, string][] = [
-  ["RM-INT", "Raw material (local)"],
-  ["RM-EXT", "Raw material (import)"],
-  ["PKG-INT", "Packaging (local)"],
-  ["PKG-EXT", "Packaging (import)"],
-  ["AUX", "Auxiliary"],
-  ["JASA", "Service"],
-];
 
 function actionButtons(can: boolean, onEdit: () => void, onDelete: () => void) {
   return can ? (
@@ -166,7 +158,7 @@ export function SuppliersPage() {
   const cols: Col<Supplier>[] = [
     { label: "Code", render: (s) => s.id },
     { label: "Supplier", render: (s) => s.name },
-    { label: "Category", render: (s) => <Tag>{s.category || "—"}</Tag> },
+    { label: "Category", render: (s) => <Tag>{(CATEGORY_LABEL[s.category] ?? s.category) || "—"}</Tag> },
     { label: "PIC", render: (s) => s.pic },
     { label: "Contact", render: (s) => s.contact },
     { label: "Materials", render: (s) => String(matCount(s.id)) },
@@ -199,7 +191,7 @@ export function SuppliersPage() {
           <div className="form-grid">
             <Field label="Supplier code"><TextInput value={draft.id} onChange={(e) => setDraft({ ...draft, id: e.target.value })} /></Field>
             <Field label="Name"><TextInput value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field>
-            <Field label="Category"><Select value={draft.category} onChange={(v) => setDraft({ ...draft, category: v })} options={SUP_CATS} /></Field>
+            <Field label="Category"><Select value={draft.category} onChange={(v) => setDraft({ ...draft, category: v })} options={categoryOptionsFor(draft.category)} /></Field>
             <Field label="Address"><TextInput value={draft.address} onChange={(e) => setDraft({ ...draft, address: e.target.value })} /></Field>
             <Field label="PIC"><TextInput value={draft.pic} onChange={(e) => setDraft({ ...draft, pic: e.target.value })} /></Field>
             <Field label="Contact"><TextInput value={draft.contact} onChange={(e) => setDraft({ ...draft, contact: e.target.value })} /></Field>

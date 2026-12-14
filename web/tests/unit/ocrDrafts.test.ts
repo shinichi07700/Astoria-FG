@@ -23,7 +23,9 @@ const DB: OcrDb = {
   materials: [
     mat("RM-1001", "Glycerin USP", "RM-INT"),
     mat("RM-1002", "Xanthan Gum", "RM-EXT"),
+    mat("RM-1003", "Zinc Oxide", "RM-IMP"),
     mat("PR-2001", "Premix A", "PREMIX"),
+    mat("SFG-4001", "Base Gel", "SFG"),
     mat("PK-3001", "Pump Bottle 100 mL", "KEMAS-INT"),
   ],
   formulas: [EXISTING],
@@ -65,7 +67,9 @@ describe("master matching cascade", () => {
     expect(matchMaterial("RM-1001", DB).code).toBe("RM-1001");
     expect(matchMaterial("glycerin usp", DB).code).toBe("RM-1001");
     expect(matchMaterial("Xanthan  Gum", DB).code).toBe("RM-1002");
+    expect(matchMaterial("Zinc Oxide", DB).code).toBe("RM-1003");
     expect(matchMaterial("Premix A", DB).code).toBe("PR-2001");
+    expect(matchMaterial("Base Gel", DB).code).toBe("SFG-4001");
     expect(matchMaterial("PK-3001", DB).code).toBe("");
     expect(matchMaterial("Mystery Powder", DB).code).toBe("");
     expect(matchMaterial("", DB).code).toBe("");

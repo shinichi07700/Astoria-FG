@@ -20,13 +20,13 @@ const materials: Material[] = [
   /* Raw materials (formula / bulk) - sample composition. */
   mat("RM-1001", "Aqua (Demineralized Water)", "RM-INT", "gr", 850, "Local supplier"),
   mat("RM-1002", "Glycerin USP", "RM-INT", "gr", 120, "Local supplier"),
-  mat("RM-1003", "Niacinamide PC", "RM-EXT", "gr", 25, "Imported"),
+  mat("RM-1003", "Niacinamide PC", "RM-IMP", "gr", 25, "Imported"),
   mat("RM-1004", "Propylene Glycol", "RM-INT", "gr", 60, "Local supplier"),
-  mat("RM-1005", "Phenoxyethanol & Ethylhexylglycerin", "RM-EXT", "gr", 18, "Imported"),
-  mat("RM-1006", "Allantoin", "RM-EXT", "gr", 6, "Imported"),
-  mat("RM-1007", "Disodium EDTA", "RM-EXT", "gr", 4, "Imported"),
+  mat("RM-1005", "Phenoxyethanol & Ethylhexylglycerin", "RM-IMP", "gr", 18, "Imported"),
+  mat("RM-1006", "Allantoin", "RM-IMP", "gr", 6, "Imported"),
+  mat("RM-1007", "Disodium EDTA", "RM-IMP", "gr", 4, "Imported"),
   mat("RM-1008", "Citric Acid Anhydrous", "RM-INT", "gr", 3, "Local supplier"),
-  mat("RM-1009", "Parfum / Fragrance", "RM-EXT", "gr", 2.5, "Imported"),
+  mat("RM-1009", "Parfum / Fragrance", "RM-IMP", "gr", 2.5, "Imported"),
   /* Packaging (kemas) - from BOM Request 01/020/BoM/VII/2026. */
   mat("30200001", "Botol Marieskinlian Glowing Skin Toner 100 ml", "PKG-INT", "pcs", 1200, "Customer"),
   mat("30200002", "Cap Marieskinlian Glowing Skin Toner 100 ml", "PKG-INT", "pcs", 1200, "Customer"),

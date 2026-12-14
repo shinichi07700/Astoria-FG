@@ -19,7 +19,7 @@ const BATCH_LOT = "BATCH-DEMO-001";
 
 const SUPPLIERS: Supplier[] = [
   { id: "SUP-DEMO-CHEM", category: "RM-INT", name: "PT Chemindo Nusantara", pic: "Andi", contact: "021-555-0101 / andi@chemindo.co.id", terms: "Net 30", address: "Kawasan Industri MM2100, Cikarang Barat, Bekasi" },
-  { id: "SUP-DEMO-BASF", category: "RM-EXT", name: "BASF South East Asia Pte Ltd", pic: "Wijaya", contact: "021-555-0202 / wijaya@basf-sea.com", terms: "Net 45", address: "Menara BCA, Jl. MH Thamrin No.1, Jakarta Pusat" },
+  { id: "SUP-DEMO-BASF", category: "RM-IMP", name: "BASF South East Asia Pte Ltd", pic: "Wijaya", contact: "021-555-0202 / wijaya@basf-sea.com", terms: "Net 45", address: "Menara BCA, Jl. MH Thamrin No.1, Jakarta Pusat" },
   { id: "SUP-DEMO-KEMAS", category: "PKG-INT", name: "PT Kemasindo Prima", pic: "Sari", contact: "021-555-0303 / sari@kemasindo.co.id", terms: "Net 30", address: "Jl. Raya Serpong KM 7, Tangerang Selatan" },
 ];
 

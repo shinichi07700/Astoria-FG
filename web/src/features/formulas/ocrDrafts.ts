@@ -1,4 +1,5 @@
 import { emptyLab, emptyMachine, emptyStab } from "./helpers";
+import { FORMULA_CATEGORIES } from "../../lib/categories";
 import type {
   Db, Formula, FormulaLab, FormulaMachine, FormulaStab, Mixer,
   MachinePhase, MachineStep, MixerParam, SpecRow, ObsRow,
@@ -14,7 +15,6 @@ export type OcrDb = Partial<Pick<
   Db, "customers" | "materials" | "formulas" | "formulaLab" | "formulaStab" | "formulaMachine" | "mixers"
 >>;
 
-const FORMULA_CATS = ["RM-INT", "RM-EXT", "PREMIX", "RM"];
 const STAB_CONDS = ["TK", "TKUL", "T50", "TM"];
 
 type Loose = Record<string, unknown>;
@@ -59,12 +59,12 @@ export function matchCustomer(raw: unknown, db: OcrDb): { id: string; how: strin
   return { id: "", how: "none" };
 }
 
-/* The editor's material dropdown only offers FORMULA_CATS, so a code
+/* The editor's material dropdown only offers FORMULA_CATEGORIES, so a code
    outside that pool would render blank - reject it here too. */
 export function matchMaterial(raw: unknown, db: OcrDb): { code: string; how: string } {
   const s = str(raw);
   if (!s || !db.materials) return { code: "", how: "none" };
-  const pool = db.materials.filter((m) => FORMULA_CATS.includes(m.category));
+  const pool = db.materials.filter((m) => FORMULA_CATEGORIES.has(m.category));
   const byCode = pool.find((m) => m.code === s);
   if (byCode) return { code: byCode.code, how: "code" };
   const lower = s.toLowerCase();

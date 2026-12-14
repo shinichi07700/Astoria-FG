@@ -124,6 +124,52 @@ test("guards trigger the expected validation toasts", async ({ page }) => {
   await expect(page.locator("#toast-root")).toContainText("SKU already exists");
 });
 
+test("material editor defaults the UOM and requires one for auxiliary QA", async ({ page }) => {
+  await mockCloud(page);
+  await page.goto("/materials");
+  await page.getByRole("button", { name: "New material" }).click();
+
+  await page.getByLabel("Item code").fill("TEST-UOM-1");
+  await page.getByLabel("Description").fill("UOM probe");
+  await page.getByLabel("Category").selectOption("RM-INT");
+  await expect(page.getByLabel("Unit of measure")).toHaveValue("kg");
+
+  await page.getByLabel("Category").selectOption("AUX-QA");
+  await expect(page.getByLabel("Unit of measure")).toHaveValue("");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator("#toast-root")).toContainText("Unit of measure is required");
+
+  await page.getByLabel("Unit of measure").selectOption("ml");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator("#toast-root")).toContainText("Material saved");
+  await expect(page.locator(".tbl tbody tr", { hasText: "TEST-UOM-1" })).toContainText("Auxiliary QA/QC");
+});
+
+test("editing a material keeps its existing UOM", async ({ page }) => {
+  await mockCloud(page);
+  await page.goto("/materials");
+  const row = page.locator(".tbl tbody tr", { hasText: "RM-1001" });
+  await row.getByRole("button", { name: "Edit" }).click();
+  await expect(page.getByLabel("Unit of measure")).toHaveValue("gr");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator("#toast-root")).toContainText("Material saved");
+  await expect(page.locator(".tbl tbody tr", { hasText: "RM-1001" })).toContainText("gr");
+});
+
+test("supplier editor uses the shared category vocabulary", async ({ page }) => {
+  await mockCloud(page);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Load demo pipeline" }).click();
+  await page.getByRole("button", { name: "Load demo", exact: true }).click();
+  await expect(page.locator("#toast-root")).toContainText("Demo pipeline loaded");
+
+  await page.goto("/suppliers");
+  await expect(page.locator(".tbl tbody tr", { hasText: "SUP-DEMO-CHEM" })).toContainText("Raw material — internal");
+
+  await page.getByRole("button", { name: "New supplier" }).click();
+  await expect(page.getByLabel("Category").locator("option")).toHaveCount(9);
+});
+
 test("non-editor roles see master pages read-only", async ({ page }) => {
   await mockCloud(page, "PPIC");
 

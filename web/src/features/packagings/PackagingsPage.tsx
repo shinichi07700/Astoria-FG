@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Engine } from "../../lib/engine";
+import { PACKAGING_CATEGORIES } from "../../lib/categories";
 import type { Packaging, PackagingLine } from "../../lib/store/types";
 import { useDb, useRbac, useStore } from "../../store/StoreProvider";
 import {
@@ -7,8 +8,6 @@ import {
   useConfirm, useToast, type Col,
 } from "../../ui/primitives";
 import { packagingError } from "./validate";
-
-const KEMAS_CATS = /^(PKG|AUX|PM$|AX$)/;
 
 const emptyPackaging = (): Packaging => ({
   id: "", customerId: "", urutanVarian: 0, productName: "", volumeMl: 0, fillTolPct: 0, revisi: 1,
@@ -78,7 +77,7 @@ export function PackagingEditor({ row, isNew, onClose }: { row: Packaging; isNew
   const toast = useToast();
   const [draft, setDraft] = useState<Packaging>(row);
   const materialOpts: [string, string][] = db.materials
-    .filter((m) => KEMAS_CATS.test(m.category))
+    .filter((m) => PACKAGING_CATEGORIES.has(m.category))
     .map((m) => [m.code, `${m.code} — ${m.name}`]);
   const unitOf = (code: string) => db.materials.find((m) => m.code === code)?.unit ?? "pcs";
 

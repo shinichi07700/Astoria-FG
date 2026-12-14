@@ -5,25 +5,12 @@ import {
   Btn, Card, CheckRow, ComboBox, DataTable, Field, Modal, PageHead, Select, Tag, TextInput,
   useConfirm, useToast, type Col,
 } from "../../ui/primitives";
-import { unitForCategory } from "./units";
-
-const MAT_CATS: [string, string][] = [
-  ["RM-INT", "Raw material — local"],
-  ["RM-EXT", "Raw material — import"],
-  ["PREMIX", "Premix"],
-  ["RM", "Raw material — other"],
-  ["PKG-INT", "Packaging — local"],
-  ["PKG-EXT", "Packaging — import"],
-  ["AUX-QA", "QA/QC auxiliary"],
-  ["AUX", "Auxiliary"],
-  ["PM", "Packing material"],
-  ["AX", "Packing consumable"],
-];
-
-const CAT_LABEL: Record<string, string> = Object.fromEntries(MAT_CATS);
+import {
+  CATEGORY_LABEL, UOM_OPTIONS, categoryOptionsFor, defaultUnitForCategory,
+} from "../../lib/categories";
 
 const emptyMaterial = (): Material => ({
-  code: "", name: "", category: "RM-INT", unit: "gr", stockQty: 0, stocked: true,
+  code: "", name: "", category: "RM-INT", unit: "kg", stockQty: 0, stocked: true,
   supplier: "", supplierId: "", moq: 0, leadDays: 0, supplierLinks: [],
 });
 
@@ -47,7 +34,7 @@ export function MaterialsPage() {
   const cols: Col<Material>[] = [
     { label: "Code", render: (m) => m.code },
     { label: "Description", render: (m) => m.name },
-    { label: "Category", render: (m) => <Tag>{CAT_LABEL[m.category] ?? m.category}</Tag> },
+    { label: "Category", render: (m) => <Tag>{CATEGORY_LABEL[m.category] ?? m.category}</Tag> },
     { label: "Unit", render: (m) => m.unit },
     { label: "On hand", cls: "num", render: (m) => <span style={{ color: m.stockQty <= 0 ? "#b3261e" : undefined }}>{m.stockQty}</span> },
     { label: "Stocked", render: (m) => m.stocked ? <Tag>Stocked</Tag> : <span className="hint">No</span> },
@@ -88,13 +75,13 @@ export function MaterialsPage() {
   function save() {
     if (!draft) return;
     if (!draft.code.trim() || !draft.name.trim()) return toast("Item code and description are required", "err");
+    if (!draft.unit) return toast("Unit of measure is required", "err");
     if (originalCode === null && db.materials.some((m) => m.code === draft.code.trim())) return toast("Item code already exists", "err");
     const primary = draft.supplierLinks[0];
     const supplier = primary ? db.suppliers.find((s) => s.id === primary.supplierId)?.name ?? "" : draft.supplier;
     store.saveMaterial({
       ...draft,
       code: draft.code.trim(), name: draft.name.trim(),
-      unit: unitForCategory(draft.category),
       supplier,
       supplierId: primary?.supplierId ?? "",
       moq: primary?.moq ?? 0,
@@ -116,8 +103,18 @@ export function MaterialsPage() {
           <div className="form-grid">
             <Field label="Item code"><TextInput value={draft.code} onChange={(e) => setDraft({ ...draft, code: e.target.value })} /></Field>
             <Field label="Description"><TextInput value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field>
-            <Field label="Category" hint={`Unit is derived: ${unitForCategory(draft.category)}`}>
-              <Select value={draft.category} onChange={(v) => setDraft({ ...draft, category: v })} options={MAT_CATS} />
+            <Field label="Category" hint="Sets the default UOM and where the item appears">
+              <Select value={draft.category} options={categoryOptionsFor(draft.category)}
+                onChange={(v) => setDraft({
+                  ...draft, category: v,
+                  ...(originalCode === null ? { unit: defaultUnitForCategory(v) } : {}),
+                })} />
+            </Field>
+            <Field label="Unit of measure">
+              <Select value={draft.unit} onChange={(v) => setDraft({ ...draft, unit: v })}
+                options={draft.unit
+                  ? (UOM_OPTIONS.some(([u]) => u === draft.unit) ? UOM_OPTIONS : [[draft.unit, draft.unit], ...UOM_OPTIONS])
+                  : [["", "— select UOM —"], ...UOM_OPTIONS]} />
             </Field>
             <Field label="On-hand quantity">
               <TextInput type="number" value={draft.stockQty} onChange={(e) => setDraft({ ...draft, stockQty: Number(e.target.value) })} />
