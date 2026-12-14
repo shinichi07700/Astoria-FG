@@ -1481,6 +1481,21 @@ export function createStore(opts: {
     sync?.mark("requests", rec.id);
     save();
   }
+  function deleteSim(id: string): void {
+    const rec = db.sims.find((x) => x.id === id);
+    db.sims = db.sims.filter((x) => x.id !== id);
+    if (rec) audit("DELETE", "Order Simulation", `${rec.noSim} ${rec.fgKode} x ${rec.orderQty}`);
+    sync?.mark("sims", id, "delete");
+    save();
+  }
+  function deleteRequest(id: string): void {
+    const rec = db.requests.find((x) => x.id === id);
+    db.requests = db.requests.filter((x) => x.id !== id);
+    if (rec) audit("DELETE", rec.type === "MR" ? "Material Request" : "Purchase Request",
+      `${rec.noDoc} (${rec.lines.length} lines) for ${rec.fgKode}`);
+    sync?.mark("requests", id, "delete");
+    save();
+  }
   /* ---------- Material ---------- */
   function saveMaterial(rec: Material, isNew: boolean, oldCode?: string | null): Material {
     replaceRow(db.materials, "code", oldCode || rec.code, rec, true);
@@ -1588,7 +1603,7 @@ export function createStore(opts: {
     backflushRequirement, createFgReceipt, saveFgReceipt,
     deliveryById, deliveryLinesFor, deliveryQty, soDeliveredQty, soRemainingQty,
     createDeliveryOrder, saveDeliveryOrder, closeDeliveryOrder, voidDeliveryOrder,
-    saveSim, saveRequest,
+    saveSim, saveRequest, deleteSim, deleteRequest,
     exportMasterCSV: exportMasterCsv, exportCrosswalkCSV: exportCrosswalkCsv,
   };
 }

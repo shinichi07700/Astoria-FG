@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { Engine } from "../../lib/engine";
 import type { Db, RequestDoc, RequestLine } from "../../lib/store/types";
-import { useDb } from "../../store/StoreProvider";
-import { Btn, Card, DataTable, Modal, PageHead, type Col } from "../../ui/primitives";
+import { useDb, useStore } from "../../store/StoreProvider";
+import { Btn, Card, DataTable, Modal, PageHead, useConfirm, useToast, type Col } from "../../ui/primitives";
 import { printRequest } from "./print";
 
 export function RequestsPage() {
   const db = useDb();
+  const store = useStore();
+  const toast = useToast();
+  const confirm = useConfirm();
   const [viewing, setViewing] = useState<RequestDoc | null>(null);
 
   const cols: Col<RequestDoc>[] = [
@@ -30,6 +33,10 @@ export function RequestsPage() {
         <div className="btn-row">
           <Btn onClick={() => setViewing(r)}>View</Btn>
           <Btn onClick={() => printRequest(r, db)}>Print</Btn>
+          <Btn variant="danger" onClick={() =>
+            confirm(`Delete ${r.noDoc}? This removes the document permanently.`, () => {
+              store.deleteRequest(r.id); toast("Document deleted", "ok");
+            }, "Yes, delete")}>Delete</Btn>
         </div>
       ),
     },

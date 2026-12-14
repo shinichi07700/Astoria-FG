@@ -83,4 +83,22 @@ describe("demand store", () => {
     expect(store.get().requests[0].lines).toHaveLength(1);
     expect(store.get().audit[0].entity).toBe("Material Request");
   });
+
+  it("deletes a simulation and a request document with audit and sync marks", () => {
+    const store = createStore({ storage: memory() });
+    const marks: string[] = [];
+    store.bindSync({ mark: (t, k, op = "upsert") => { marks.push(`${t}:${k}:${op}`); }, markAudit: () => {}, markAll: () => {}, flushSoon: () => {} });
+    store.saveSim({ id: "SIM-1", noSim: "SIM-0001", date: "2026-07-15", fgId: "MSLSKLQ001A01", fgKode: "MSLSKLQ001A01", fgName: "Toner", bomId: "BOM-0001", noBom: "01/020/BoM/VII/2026", orderQty: 1000, lines: [], mrDocNo: "", prDocNo: "" });
+    store.saveRequest({ id: "PR-1", type: "PR", noDoc: "PR/VII/2026/001", date: "2026-07-15", fgId: "MSLSKLQ001A01", fgKode: "MSLSKLQ001A01", fgName: "Toner", noBom: "01/020/BoM/VII/2026", orderQty: 1000, lines: [] });
+
+    store.deleteSim("SIM-1");
+    expect(store.get().sims).toHaveLength(0);
+    expect(store.get().audit[0]).toMatchObject({ action: "DELETE", entity: "Order Simulation" });
+    expect(marks).toContain("sims:SIM-1:delete");
+
+    store.deleteRequest("PR-1");
+    expect(store.get().requests).toHaveLength(0);
+    expect(store.get().audit[0]).toMatchObject({ action: "DELETE", entity: "Purchase Request" });
+    expect(marks).toContain("requests:PR-1:delete");
+  });
 });

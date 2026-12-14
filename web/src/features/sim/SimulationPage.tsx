@@ -3,7 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Engine, type ExplodedLine } from "../../lib/engine";
 import type { Bom, Fg, RequestDoc, SimRecord } from "../../lib/store/types";
 import { useDb, useStore } from "../../store/StoreProvider";
-import { Btn, Card, DataTable, Field, PageHead, Select, Tag, TextInput, useToast, type Col } from "../../ui/primitives";
+import { Btn, Card, DataTable, Field, PageHead, Select, Tag, TextInput, useConfirm, useToast, type Col } from "../../ui/primitives";
 import { printSimulation } from "./print";
 
 interface SimResult {
@@ -149,6 +149,9 @@ function SimulationResult(props: { result: SimResult; onGenerate(): void; onPrin
 }
 
 function SimulationHistory(props: { sims: SimRecord[]; db: ReturnType<typeof useDb> }) {
+  const store = useStore();
+  const confirm = useConfirm();
+  const toast = useToast();
   const cols: Col<SimRecord>[] = [
     { label: "No Sim", cls: "mono", render: (r) => r.noSim },
     { label: "Date", cls: "mono", render: (r) => r.date },
@@ -157,7 +160,18 @@ function SimulationHistory(props: { sims: SimRecord[]; db: ReturnType<typeof use
     { label: "BOM", cls: "mono", render: (r) => r.noBom },
     { label: "Material Request", cls: "mono", render: (r) => r.mrDocNo || "-" },
     { label: "Purchase Request", cls: "mono", render: (r) => r.prDocNo || "-" },
-    { label: "", render: (r) => <Btn onClick={() => printSimulation(r, props.db)}>Print plan</Btn> },
+    {
+      label: "",
+      render: (r) => (
+        <div className="btn-row">
+          <Btn onClick={() => printSimulation(r, props.db)}>Print plan</Btn>
+          <Btn variant="danger" onClick={() =>
+            confirm(`Delete simulation ${r.noSim}? Generated MR/PR documents are kept.`, () => {
+              store.deleteSim(r.id); toast("Simulation deleted", "ok");
+            }, "Yes, delete")}>Delete</Btn>
+        </div>
+      ),
+    },
   ];
   return (
     <Card title="Simulation history" tight>
