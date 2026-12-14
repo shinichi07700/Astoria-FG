@@ -31,3 +31,22 @@ export function defaultUnitForCategory(code: string): string {
 export function categoryOptionsFor(code: string): [string, string][] {
   return CATEGORY_OPTIONS.some(([known]) => known === code) ? CATEGORY_OPTIONS : [[code, code], ...CATEGORY_OPTIONS];
 }
+
+export type MaterialTabId = "rm" | "pkg" | "premix" | "sfg" | "aux" | "other";
+
+export const MATERIAL_TABS: { id: Exclude<MaterialTabId, "other">; label: string }[] = [
+  { id: "rm", label: "Raw Material" },
+  { id: "pkg", label: "Packaging" },
+  { id: "premix", label: "Premix" },
+  { id: "sfg", label: "SFG" },
+  { id: "aux", label: "Auxiliary QA/QC" },
+];
+
+export function materialTabFor(code: string): MaterialTabId {
+  if (code.startsWith("RM-")) return "rm";
+  if (code.startsWith("PKG-")) return "pkg";
+  if (code === "PREMIX") return "premix";
+  if (code === "SFG") return "sfg";
+  if (code === "AUX-QA") return "aux";
+  return "other";
+}

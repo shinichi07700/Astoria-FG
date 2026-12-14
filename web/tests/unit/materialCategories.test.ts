@@ -3,10 +3,12 @@ import {
   CATEGORY_LABEL,
   CATEGORY_OPTIONS,
   FORMULA_CATEGORIES,
+  MATERIAL_TABS,
   PACKAGING_CATEGORIES,
   UOM_OPTIONS,
   categoryOptionsFor,
   defaultUnitForCategory,
+  materialTabFor,
 } from "../../src/lib/categories";
 
 describe("category standard", () => {
@@ -74,4 +76,24 @@ describe("category pools", () => {
 
 it("offers the units used across purchasing, R&D and QA", () => {
   expect(UOM_OPTIONS.map(([code]) => code)).toEqual(["kg", "gr", "pcs", "L", "ml"]);
+});
+
+describe("material tabs", () => {
+  it("lists the five master material tabs in order", () => {
+    expect(MATERIAL_TABS.map((t) => t.label)).toEqual([
+      "Raw Material", "Packaging", "Premix", "SFG", "Auxiliary QA/QC",
+    ]);
+  });
+
+  it("files each canonical category under its tab", () => {
+    for (const code of ["RM-INT", "RM-EXT", "RM-IMP"]) expect(materialTabFor(code)).toBe("rm");
+    for (const code of ["PKG-INT", "PKG-EXT", "PKG-IMP"]) expect(materialTabFor(code)).toBe("pkg");
+    expect(materialTabFor("PREMIX")).toBe("premix");
+    expect(materialTabFor("SFG")).toBe("sfg");
+    expect(materialTabFor("AUX-QA")).toBe("aux");
+  });
+
+  it("collects legacy or unknown codes under other so they stay visible", () => {
+    for (const code of ["RM", "PM", "JASA", ""]) expect(materialTabFor(code)).toBe("other");
+  });
 });

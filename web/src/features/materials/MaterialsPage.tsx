@@ -2,11 +2,12 @@ import { useState } from "react";
 import type { Material, SupplierLink } from "../../lib/store/types";
 import { useDb, useRbac, useStore } from "../../store/StoreProvider";
 import {
-  Btn, Card, CheckRow, ComboBox, DataTable, Field, Modal, PageHead, Select, Tag, TextInput,
+  Btn, Card, CheckRow, Chip, ComboBox, DataTable, Field, Modal, PageHead, Select, Tag, TextInput,
   useConfirm, useToast, type Col,
 } from "../../ui/primitives";
 import {
-  CATEGORY_LABEL, UOM_OPTIONS, categoryOptionsFor, defaultUnitForCategory,
+  CATEGORY_LABEL, MATERIAL_TABS, UOM_OPTIONS, categoryOptionsFor, defaultUnitForCategory, materialTabFor,
+  type MaterialTabId,
 } from "../../lib/categories";
 import {
   APPEARANCE_OPTIONS, parseAppearance, sediaanOptionsFor, toggleAppearance,
@@ -26,13 +27,20 @@ export function MaterialsPage() {
   const confirm = useConfirm();
   const can = rbac.canEditMaster("suppliers");
   const [q, setQ] = useState("");
+  const [tab, setTab] = useState<MaterialTabId>("rm");
   const [draft, setDraft] = useState<Material | null>(null);
   const [originalCode, setOriginalCode] = useState<string | null>(null);
   const supplierOpts: [string, string][] = db.suppliers.map((s) => [s.id, `${s.id} — ${s.name}`]);
 
   const needle = q.trim().toLowerCase();
+  const tabs: { id: MaterialTabId; label: string }[] = [
+    ...MATERIAL_TABS,
+    ...(db.materials.some((m) => materialTabFor(m.category) === "other") ? [{ id: "other" as const, label: "Other" }] : []),
+  ];
+  const countFor = (id: MaterialTabId) => db.materials.filter((m) => materialTabFor(m.category) === id).length;
   const rows = db.materials.filter((m) =>
-    !needle || m.code.toLowerCase().includes(needle) || m.name.toLowerCase().includes(needle),
+    materialTabFor(m.category) === tab
+    && (!needle || m.code.toLowerCase().includes(needle) || m.name.toLowerCase().includes(needle)),
   ).slice().sort((a, b) => a.code.localeCompare(b.code));
 
   const cols: Col<Material>[] = [
@@ -94,6 +102,7 @@ export function MaterialsPage() {
       moq: primary?.moq ?? 0,
       leadDays: primary?.leadDays ?? 0,
     }, originalCode === null, originalCode);
+    setTab(materialTabFor(draft.category));
     setDraft(null); setOriginalCode(null); toast("Material saved", "ok");
   }
 
@@ -101,7 +110,15 @@ export function MaterialsPage() {
     <>
       <PageHead title="Master Material" sub={`${db.materials.length} items`}
         actions={can ? <Btn variant="primary" onClick={() => { setDraft(emptyMaterial()); setOriginalCode(null); }}>New material</Btn> : undefined} />
-      <Card title="Materials" actions={<TextInput placeholder="Search code or description…" value={q} onChange={(e) => setQ(e.target.value)} />} tight>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
+        {tabs.map((t) => (
+          <Chip key={t.id} active={tab === t.id} onClick={() => setTab(t.id)}>
+            {t.label} ({countFor(t.id)})
+          </Chip>
+        ))}
+      </div>
+      <Card title={tabs.find((t) => t.id === tab)?.label ?? "Materials"}
+        actions={<TextInput placeholder="Search code or description…" value={q} onChange={(e) => setQ(e.target.value)} />} tight>
         <DataTable cols={cols} rows={rows} getKey={(m) => m.code} emptyText="No materials match." />
       </Card>
       {draft && (
