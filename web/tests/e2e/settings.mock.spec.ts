@@ -183,7 +183,7 @@ test("topbar carries the brand and sign out returns to the login page", async ({
   await expect(modal).toContainText("Queued local changes stay on this device.");
   await modal.getByRole("button", { name: "Sign out" }).click();
 
-  await expect(page.getByRole("heading", { name: "Manufacturing Execution Suite" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Astoria App" })).toBeVisible();
   await expect(page.getByRole("img", { name: "PT. Astoria Prima - Cosmetics Manufacture" })).toBeVisible();
 });
 

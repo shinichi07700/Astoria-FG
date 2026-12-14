@@ -35,7 +35,7 @@ export function LoginPage(props: { onSignedIn: () => void }) {
   return (
     <form className="login" onSubmit={submit}>
       <Logo className="login__logo" />
-      <h1 className="login__title">Manufacturing Execution Suite</h1>
+      <h1 className="login__title">Astoria App</h1>
       {mode === "forgot" && <p className="hint" style={{ margin: 0 }}>Enter your account email and we will send a reset link.</p>}
       <label>Email <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
       {mode === "signin" && (
