@@ -4,11 +4,16 @@ import {
   CATEGORY_OPTIONS,
   FORMULA_CATEGORIES,
   MATERIAL_TABS,
+  ORIGIN_OPTIONS,
   PACKAGING_CATEGORIES,
   UOM_OPTIONS,
   categoryOptionsFor,
+  categoryFor,
+  defaultCategoryForTab,
   defaultUnitForCategory,
+  materialCategoryLabel,
   materialTabFor,
+  originForCategory,
 } from "../../src/lib/categories";
 
 describe("category standard", () => {
@@ -95,5 +100,48 @@ describe("material tabs", () => {
 
   it("collects legacy or unknown codes under other so they stay visible", () => {
     for (const code of ["RM", "PM", "JASA", ""]) expect(materialTabFor(code)).toBe("other");
+  });
+});
+
+describe("simplified material category", () => {
+  it("offers only Internal, External and Import", () => {
+    expect(ORIGIN_OPTIONS).toEqual([["INT", "Internal"], ["EXT", "External"], ["IMP", "Import"]]);
+  });
+
+  it("extracts the origin from raw material and packaging codes", () => {
+    expect(originForCategory("RM-INT")).toBe("INT");
+    expect(originForCategory("RM-EXT")).toBe("EXT");
+    expect(originForCategory("PKG-IMP")).toBe("IMP");
+    expect(originForCategory("PREMIX")).toBe("");
+    expect(originForCategory("SFG")).toBe("");
+    expect(originForCategory("AUX-QA")).toBe("");
+  });
+
+  it("rebuilds the canonical code from tab and origin", () => {
+    expect(categoryFor("rm", "INT")).toBe("RM-INT");
+    expect(categoryFor("rm", "EXT")).toBe("RM-EXT");
+    expect(categoryFor("pkg", "IMP")).toBe("PKG-IMP");
+    expect(categoryFor("premix", "INT")).toBe("PREMIX");
+    expect(categoryFor("sfg", "INT")).toBe("SFG");
+    expect(categoryFor("aux", "INT")).toBe("AUX-QA");
+  });
+
+  it("labels raw material and packaging categories as just the origin", () => {
+    expect(materialCategoryLabel("RM-INT")).toBe("Internal");
+    expect(materialCategoryLabel("PKG-EXT")).toBe("External");
+    expect(materialCategoryLabel("PKG-IMP")).toBe("Import");
+    expect(materialCategoryLabel("PREMIX")).toBe("—");
+    expect(materialCategoryLabel("SFG")).toBe("—");
+    expect(materialCategoryLabel("AUX-QA")).toBe("—");
+    expect(materialCategoryLabel("RM")).toBe("RM");
+  });
+
+  it("defaults a new material to its tab with internal origin", () => {
+    expect(defaultCategoryForTab("rm")).toBe("RM-INT");
+    expect(defaultCategoryForTab("pkg")).toBe("PKG-INT");
+    expect(defaultCategoryForTab("premix")).toBe("PREMIX");
+    expect(defaultCategoryForTab("sfg")).toBe("SFG");
+    expect(defaultCategoryForTab("aux")).toBe("AUX-QA");
+    expect(defaultCategoryForTab("other")).toBe("RM-INT");
   });
 });

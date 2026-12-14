@@ -50,3 +50,39 @@ export function materialTabFor(code: string): MaterialTabId {
   if (code === "AUX-QA") return "aux";
   return "other";
 }
+
+export type MaterialOrigin = "INT" | "EXT" | "IMP";
+
+export const ORIGIN_OPTIONS: [MaterialOrigin, string][] = [
+  ["INT", "Internal"],
+  ["EXT", "External"],
+  ["IMP", "Import"],
+];
+
+const ORIGIN_LABEL: Record<MaterialOrigin, string> = { INT: "Internal", EXT: "External", IMP: "Import" };
+
+export function originForCategory(code: string): MaterialOrigin | "" {
+  if (!code.startsWith("RM-") && !code.startsWith("PKG-")) return "";
+  const origin = code.slice(code.indexOf("-") + 1);
+  return origin === "INT" || origin === "EXT" || origin === "IMP" ? origin : "";
+}
+
+export function categoryFor(group: MaterialTabId, origin: MaterialOrigin): string {
+  if (group === "rm") return `RM-${origin}`;
+  if (group === "pkg") return `PKG-${origin}`;
+  if (group === "premix") return "PREMIX";
+  if (group === "sfg") return "SFG";
+  if (group === "aux") return "AUX-QA";
+  return "RM-INT";
+}
+
+export function defaultCategoryForTab(tab: MaterialTabId): string {
+  return categoryFor(tab, "INT");
+}
+
+export function materialCategoryLabel(code: string): string {
+  const origin = originForCategory(code);
+  if (origin) return ORIGIN_LABEL[origin];
+  if (code === "PREMIX" || code === "SFG" || code === "AUX-QA") return "—";
+  return CATEGORY_LABEL[code] ?? code;
+}

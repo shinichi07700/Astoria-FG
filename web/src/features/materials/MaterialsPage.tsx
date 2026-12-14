@@ -6,15 +6,16 @@ import {
   useConfirm, useToast, type Col,
 } from "../../ui/primitives";
 import {
-  CATEGORY_LABEL, MATERIAL_TABS, UOM_OPTIONS, categoryOptionsFor, defaultUnitForCategory, materialTabFor,
-  type MaterialTabId,
+  MATERIAL_TABS, ORIGIN_OPTIONS, UOM_OPTIONS, categoryFor, categoryOptionsFor, defaultCategoryForTab,
+  defaultUnitForCategory, materialCategoryLabel, materialTabFor, originForCategory,
+  type MaterialOrigin, type MaterialTabId,
 } from "../../lib/categories";
 import {
   APPEARANCE_OPTIONS, parseAppearance, sediaanOptionsFor, toggleAppearance,
 } from "../../lib/materialOptions";
 
-const emptyMaterial = (): Material => ({
-  code: "", name: "", category: "RM-INT", unit: "kg", stockQty: 0, stocked: true,
+const emptyMaterial = (category: string): Material => ({
+  code: "", name: "", category, unit: defaultUnitForCategory(category), stockQty: 0, stocked: true,
   supplier: "", supplierId: "", moq: 0, leadDays: 0, supplierLinks: [],
   sediaan: "", appearance: "", remark: "",
 });
@@ -38,6 +39,7 @@ export function MaterialsPage() {
     ...(db.materials.some((m) => materialTabFor(m.category) === "other") ? [{ id: "other" as const, label: "Other" }] : []),
   ];
   const countFor = (id: MaterialTabId) => db.materials.filter((m) => materialTabFor(m.category) === id).length;
+  const activeTabLabel = tabs.find((t) => t.id === tab)?.label ?? "Material";
   const rows = db.materials.filter((m) =>
     materialTabFor(m.category) === tab
     && (!needle || m.code.toLowerCase().includes(needle) || m.name.toLowerCase().includes(needle)),
@@ -46,7 +48,9 @@ export function MaterialsPage() {
   const cols: Col<Material>[] = [
     { label: "Code", render: (m) => m.code },
     { label: "Description", render: (m) => m.name },
-    { label: "Category", render: (m) => <Tag>{CATEGORY_LABEL[m.category] ?? m.category}</Tag> },
+    ...(tab === "premix" || tab === "sfg" || tab === "aux" ? [] : [
+      { label: "Category", render: (m: Material) => <Tag>{materialCategoryLabel(m.category)}</Tag> },
+    ]),
     { label: "Sediaan", render: (m) => m.sediaan || "—" },
     { label: "Appearance", render: (m) => m.appearance || "—" },
     { label: "Remark", render: (m) => m.remark || "—" },
@@ -109,7 +113,7 @@ export function MaterialsPage() {
   return (
     <>
       <PageHead title="Master Material" sub={`${db.materials.length} items`}
-        actions={can ? <Btn variant="primary" onClick={() => { setDraft(emptyMaterial()); setOriginalCode(null); }}>New material</Btn> : undefined} />
+        actions={can ? <Btn variant="primary" onClick={() => { setDraft(emptyMaterial(defaultCategoryForTab(tab))); setOriginalCode(null); }}>New material</Btn> : undefined} />
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
         {tabs.map((t) => (
           <Chip key={t.id} active={tab === t.id} onClick={() => setTab(t.id)}>
@@ -117,23 +121,36 @@ export function MaterialsPage() {
           </Chip>
         ))}
       </div>
-      <Card title={tabs.find((t) => t.id === tab)?.label ?? "Materials"}
+      <Card title={activeTabLabel}
         actions={<TextInput placeholder="Search code or description…" value={q} onChange={(e) => setQ(e.target.value)} />} tight>
         <DataTable cols={cols} rows={rows} getKey={(m) => m.code} emptyText="No materials match." />
       </Card>
       {draft && (
-        <Modal wide title={originalCode ? `Edit ${originalCode}` : "New material"} onClose={() => setDraft(null)}
+        <Modal wide title={originalCode ? `Edit ${originalCode}` : `New ${activeTabLabel}`} onClose={() => setDraft(null)}
           actions={[{ label: "Save", cls: "primary", onClick: save }]}>
           <div className="form-grid">
             <Field label="Item code"><TextInput value={draft.code} onChange={(e) => setDraft({ ...draft, code: e.target.value })} /></Field>
             <Field label="Description"><TextInput value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field>
-            <Field label="Category" hint="Sets the default UOM and where the item appears">
-              <Select value={draft.category} options={categoryOptionsFor(draft.category)}
-                onChange={(v) => setDraft({
-                  ...draft, category: v,
-                  ...(originalCode === null ? { unit: defaultUnitForCategory(v) } : {}),
-                })} />
-            </Field>
+            {(materialTabFor(draft.category) === "rm" || materialTabFor(draft.category) === "pkg") ? (
+              <Field label="Category" hint="Internal, external or import">
+                <Select value={originForCategory(draft.category)} options={ORIGIN_OPTIONS}
+                  onChange={(v) => {
+                    const category = categoryFor(materialTabFor(draft.category), v as MaterialOrigin);
+                    setDraft({
+                      ...draft, category,
+                      ...(originalCode === null ? { unit: defaultUnitForCategory(category) } : {}),
+                    });
+                  }} />
+              </Field>
+            ) : materialTabFor(draft.category) === "other" ? (
+              <Field label="Category">
+                <Select value={draft.category} options={categoryOptionsFor(draft.category)}
+                  onChange={(v) => setDraft({
+                    ...draft, category: v,
+                    ...(originalCode === null ? { unit: defaultUnitForCategory(v) } : {}),
+                  })} />
+              </Field>
+            ) : null}
             <Field label="Unit of measure">
               <Select value={draft.unit} onChange={(v) => setDraft({ ...draft, unit: v })}
                 options={draft.unit
