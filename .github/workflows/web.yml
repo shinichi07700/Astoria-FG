@@ -2,7 +2,7 @@ name: web
 
 on:
   push:
-    branches: [main, mes-rewrite]
+    branches: [main]
     paths: ["web/**", "assets/**", "index.html", ".github/workflows/web.yml"]
   pull_request:
     paths: ["web/**"]
