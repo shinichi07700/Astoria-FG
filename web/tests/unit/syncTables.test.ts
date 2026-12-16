@@ -16,6 +16,18 @@ describe("sync tables", () => {
     ]);
   });
 
+  it("round-trips customer email and sales through snake_case", () => {
+    const cust = {
+      id: "CUST-001", name: "PT Contoh", address: "Jl. Contoh 1", pic: "Bu Ani",
+      contact: "0812-0000-0000", email: "ani@contoh.co.id", sales: "Mora", terms: "Net 30",
+    };
+    const t = TABLES.find((x) => x.name === "m_customer")!;
+    const row = t.toRow(cust);
+    expect(row).toMatchObject({ id: "CUST-001", email: "ani@contoh.co.id", sales: "Mora" });
+    expect(t.fromRow(row)).toMatchObject({ email: "ani@contoh.co.id", sales: "Mora" });
+    expect(t.fromRow({ id: "CUST-002", name: "Lama" })).toMatchObject({ email: "", sales: "" });
+  });
+
   it("round-trips purchase orders with supplier_id and null eta", () => {
     const po = {
       id: "PO-1", poNo: "PO/XII/2026/001", prId: "PR-1", supplier: "PT Kimia", supplierId: "",

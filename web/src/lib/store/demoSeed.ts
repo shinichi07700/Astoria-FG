@@ -127,7 +127,7 @@ export function buildDemoPipeline(store: StoreApi): DemoResult {
   const cust: Customer = {
     id: CUST_ID, name: "PT Marieskinlian Indonesia",
     address: "Jl. Gatot Subroto Kav. 31, Jakarta Selatan",
-    pic: "Rina Marlina", contact: "021-555-0909 / rina@marieskinlian.co.id", terms: "Net 30",
+    pic: "Rina Marlina", contact: "021-555-0909 / rina@marieskinlian.co.id", email: "rina@marieskinlian.co.id", sales: "", terms: "Net 30",
   };
   store.saveMaster("customer", cust, !store.customerById(CUST_ID), CUST_ID);
 

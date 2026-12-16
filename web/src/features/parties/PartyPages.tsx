@@ -18,7 +18,7 @@ function actionButtons(can: boolean, onEdit: () => void, onDelete: () => void) {
 }
 
 /* ---------- customers ---------- */
-const emptyCustomer = (): Customer => ({ id: "", name: "", address: "", pic: "", contact: "", terms: "Net 30" });
+const emptyCustomer = (): Customer => ({ id: "", name: "", address: "", pic: "", contact: "", email: "", sales: "", terms: "Net 30" });
 
 export function CustomersPage() {
   const db = useDb();
@@ -36,6 +36,8 @@ export function CustomersPage() {
     { label: "Customer", render: (c) => c.name },
     { label: "PIC", render: (c) => c.pic },
     { label: "Contact", render: (c) => c.contact },
+    { label: "Email", render: (c) => c.email || "-" },
+    { label: "Sales", render: (c) => c.sales || "-" },
     { label: "Terms", render: (c) => c.terms },
     {
       label: "Actions",
@@ -51,7 +53,9 @@ export function CustomersPage() {
     const err = partyError(draft, db.customers, originalId === null);
     if (err) return toast(err, "err");
     store.saveMaster("customer", {
-      ...draft, id: draft.id.trim(), name: draft.name.trim(),
+      ...draft, id: draft.id.trim(), name: draft.name.trim(), pic: draft.pic.trim(),
+      contact: draft.contact.trim(), email: draft.email.trim(), sales: draft.sales.trim(),
+      terms: draft.terms.trim(), address: draft.address.trim(),
     }, originalId === null, originalId);
     setDraft(null); setOriginalId(null); toast("Customer saved", "ok");
   }
@@ -71,6 +75,8 @@ export function CustomersPage() {
             <Field label="Address"><TextInput value={draft.address} onChange={(e) => setDraft({ ...draft, address: e.target.value })} /></Field>
             <Field label="PIC"><TextInput value={draft.pic} onChange={(e) => setDraft({ ...draft, pic: e.target.value })} /></Field>
             <Field label="Contact"><TextInput value={draft.contact} onChange={(e) => setDraft({ ...draft, contact: e.target.value })} /></Field>
+            <Field label="Email"><TextInput value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} /></Field>
+            <Field label="Sales"><TextInput value={draft.sales} onChange={(e) => setDraft({ ...draft, sales: e.target.value })} /></Field>
             <Field label="Terms"><TextInput value={draft.terms} onChange={(e) => setDraft({ ...draft, terms: e.target.value })} /></Field>
           </div>
         </Modal>

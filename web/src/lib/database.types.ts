@@ -311,9 +311,11 @@ export type Database = {
         Row: {
           address: string
           contact: string
+          email: string
           id: string
           name: string
           pic: string
+          sales: string
           terms: string
           updated_at: string
         }
@@ -321,18 +323,22 @@ export type Database = {
         Insert: {
           address?: string
           contact?: string
+          email?: string
           id: string
           name?: string
           pic?: string
+          sales?: string
           terms?: string
           updated_at?: string
         }
         Update: {
           address?: string
           contact?: string
+          email?: string
           id?: string
           name?: string
           pic?: string
+          sales?: string
           terms?: string
           updated_at?: string
         }

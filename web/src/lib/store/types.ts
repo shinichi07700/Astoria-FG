@@ -64,9 +64,9 @@ export interface Material {
   remark: string;
 }
 
-export interface Customer { id: string; name: string; address: string; pic: string; contact: string; terms: string }
+export interface Customer { id: string; name: string; address: string; pic: string; contact: string; email: string; sales: string; terms: string }
 export interface Brand { id: string; name: string; customerId: string }
-export interface Supplier extends Customer { category: string }
+export interface Supplier { id: string; name: string; address: string; pic: string; contact: string; terms: string; category: string }
 
 export interface FormulaLine { materialCode: string; pct: number; note: string }
 export interface SpecialHandlingRow { material: string; handling: string }
