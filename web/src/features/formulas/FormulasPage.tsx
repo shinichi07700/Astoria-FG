@@ -264,7 +264,10 @@ export function FormulasPage() {
                         <td className="ffs-code"><span className="ffs-mono">{f.id}</span></td>
                         <td className="ffs-kat"><span>{f.kategori || "-"}</span></td>
                         <td className="ffs-cust">{customerName(f.customerId) || "-"}</td>
-                        <td className="ffs-prod"><b>{f.productName || "-"}</b><span>({f.variant || "-"})</span></td>
+                        <td className="ffs-prod">
+                          <b>{f.productName || "-"}</b>
+                          {f.variant && <span>({f.variant})</span>}
+                        </td>
                         <td className="ffs-form">{f.dosageForm ? dosageLabel(f.dosageForm) : <span style={{ color: "var(--faint)" }}>—</span>}</td>
                         <td className="ffs-num">{Engine.fmtNum(f.bj)}</td>
                         <td className="ffs-num">{ph}</td>
