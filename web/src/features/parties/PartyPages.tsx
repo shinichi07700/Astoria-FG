@@ -7,7 +7,7 @@ import {
 } from "../../ui/primitives";
 import { MATERIAL_TABS, ORIGIN_OPTIONS, categoryFor, categoryOptionsFor, defaultCategoryForTab, materialCategoryLabel, materialTabFor, originForCategory, type MaterialOrigin, type MaterialTabId } from "../../lib/categories";
 import { joinSalesNames, nextSalesCode, salesDisplay, sortSalesIds } from "../../lib/salesOptions";
-import { nextSupplierCode, partyError } from "./validate";
+import { nextCustomerCode, nextSupplierCode, partyError } from "./validate";
 
 function actionButtons(can: boolean, onEdit: () => void, onDelete: () => void) {
   return can ? (
@@ -19,7 +19,7 @@ function actionButtons(can: boolean, onEdit: () => void, onDelete: () => void) {
 }
 
 /* ---------- customers ---------- */
-const emptyCustomer = (): Customer => ({ id: "", name: "", address: "", pic: "", contact: "", email: "", sales: "", salesIds: [], terms: "Net 30" });
+const emptyCustomer = (id = ""): Customer => ({ id, name: "", address: "", pic: "", contact: "", email: "", sales: "", salesIds: [], terms: "Net 30" });
 
 export function CustomersPage() {
   const db = useDb();
@@ -28,10 +28,15 @@ export function CustomersPage() {
   const toast = useToast();
   const confirm = useConfirm();
   const can = rbac.canEditMaster("customers");
+  const [q, setQ] = useState("");
   const [draft, setDraft] = useState<Customer | null>(null);
   const [originalId, setOriginalId] = useState<string | null>(null);
   const sorted = db.customers.slice().sort((a, b) => a.id.localeCompare(b.id));
   const salesReps = db.salesReps.slice().sort((a, b) => a.id.localeCompare(b.id));
+  const needle = q.trim().toLowerCase();
+  const filtered = sorted.filter((c) => !needle || [
+    c.id, c.name, c.address, c.pic, c.contact, c.email, salesDisplay(c, salesReps), c.terms,
+  ].join(" ").toLowerCase().includes(needle));
 
   const cols: Col<Customer>[] = [
     { label: "Code", render: (c) => c.id },
@@ -67,14 +72,18 @@ export function CustomersPage() {
   return (
     <>
       <PageHead title="Master Customer" sub={`${db.customers.length} customers`}
-        actions={can ? <Btn variant="primary" onClick={() => { setDraft(emptyCustomer()); setOriginalId(null); }}>New customer</Btn> : undefined} />
-      <Card title="Customers" tight>
-        <DataTable cols={cols} rows={sorted} getKey={(c) => c.id} />
+        actions={can ? <Btn variant="primary" onClick={() => { setDraft(emptyCustomer(nextCustomerCode(db.customers.map((c) => c.id)))); setOriginalId(null); }}>New customer</Btn> : undefined} />
+      <Card title="Customers"
+        actions={<TextInput placeholder="Search code, name, PIC, email or sales…" value={q} onChange={(e) => setQ(e.target.value)} />} tight>
+        <DataTable cols={cols} rows={filtered} getKey={(c) => c.id} emptyText="No customers match." />
       </Card>
       {draft && (
         <Modal title={originalId ? `Edit ${originalId}` : "New customer"} onClose={() => setDraft(null)} actions={[{ label: "Save", cls: "primary", onClick: save }]}>
           <div className="form-grid">
-            <Field label="Customer code"><TextInput value={draft.id} onChange={(e) => setDraft({ ...draft, id: e.target.value })} /></Field>
+            <Field label="Customer code" hint={originalId === null ? "Generated automatically" : undefined}>
+              <TextInput value={draft.id} disabled={originalId === null} readOnly={originalId === null}
+                onChange={(e) => setDraft({ ...draft, id: e.target.value })} />
+            </Field>
             <Field label="Name"><TextInput value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field>
             <Field label="Address"><TextInput value={draft.address} onChange={(e) => setDraft({ ...draft, address: e.target.value })} /></Field>
             <Field label="PIC"><TextInput value={draft.pic} onChange={(e) => setDraft({ ...draft, pic: e.target.value })} /></Field>

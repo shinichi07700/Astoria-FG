@@ -16,3 +16,12 @@ export function nextSupplierCode(existingIds: string[]): string {
   }
   return `SUP-${String(max + 1).padStart(4, "0")}`;
 }
+
+export function nextCustomerCode(existingIds: string[]): string {
+  let max = 0;
+  for (const id of existingIds) {
+    const m = /^CUST-(\d+)$/.exec(String(id).trim());
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return `CUST-${String(max + 1).padStart(3, "0")}`;
+}
