@@ -55,9 +55,10 @@ export function SettingsPage() {
   /* oxlint-disable-next-line react/set-state-in-effect -- audit stats arrive from Supabase, not the store */
   useEffect(() => { loadStats(); }, [loadStats]);
 
+  const signedInRole = session.state === "signedIn" ? session.role : "";
   /* oxlint-disable-next-line react/set-state-in-effect -- webhook URLs arrive from Supabase, not the store */
   useEffect(() => {
-    if (session.state !== "signedIn" || session.role !== "Admin") return;
+    if (session.state !== "signedIn" || signedInRole !== "Admin") return;
     let cancelled = false;
     void getSupabase()
       .from("meta_kv")
@@ -78,7 +79,7 @@ export function SettingsPage() {
         });
       });
     return () => { cancelled = true; };
-  }, [session.state, session.role, toast]);
+  }, [session.state, signedInRole, toast]);
 
   if (session.state !== "signedIn" || session.role !== "Admin") {
     return (
@@ -117,7 +118,7 @@ export function SettingsPage() {
     };
     const { error } = await getSupabase()
       .from("meta_kv")
-      .upsert({ key: "ocr_webhooks", value: value as Json }, { onConflict: "key" });
+      .upsert({ key: "ocr_webhooks", value: value as unknown as NonNullable<Json> }, { onConflict: "key" });
     if (error) { toast("Webhook save failed: " + error.message, "err"); return; }
     setOcrHooks(value);
     toast("PDF import webhooks saved");

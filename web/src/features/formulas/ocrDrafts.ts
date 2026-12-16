@@ -1,3 +1,4 @@
+import { Engine } from "../../lib/engine";
 import { emptyLab, emptyMachine, emptyStab } from "./helpers";
 import { FORMULA_CATEGORIES } from "../../lib/categories";
 import type {
@@ -88,6 +89,18 @@ function codeOf(f: Loose): string {
   return str(f.formulaCode || f.kodeFormula || f.ffs || f.code);
 }
 
+function parseDosageForm(raw: unknown, warnings: string[]): string {
+  const s = str(raw);
+  if (!s) return "";
+  const byCode = Engine.DOSAGE_FORMS.find(([c]) => c.toLowerCase() === s.toLowerCase());
+  if (byCode) return byCode[0];
+  const n = norm(s);
+  const byLabel = Engine.DOSAGE_FORMS.find(([, l]) => l.toLowerCase() === s.toLowerCase() || norm(l) === n);
+  if (byLabel) return byLabel[0];
+  warnings.push("Dosage form '" + s + "' not recognized - pick it manually");
+  return "";
+}
+
 function warningsOf(p: Loose): string[] {
   return arr(p.warnings).map((w) => String(w));
 }
@@ -107,10 +120,11 @@ export function mapToFormulaDraft(payload: unknown, db: OcrDb): DraftResult<Form
   const p = rec(payload);
   const f = rec(p.formula);
   const warnings = warningsOf(p);
+  const rawDosage = f.dosageForm ?? f.dosage_form ?? f.form ?? f.sediaan;
   const draft: Formula = {
     id: codeOf(f),
     kategori: str(f.kategori),
-    dosageForm: str(f.dosageForm),
+    dosageForm: parseDosageForm(rawDosage, warnings),
     customerId: "", urutan: 0,
     bj: 1, phMin: "", phMax: "",
     viscosity: "", stabTk: "-", stabTkul: "-", stabT50: "-", stabTm: "-",

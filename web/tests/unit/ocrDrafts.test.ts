@@ -137,4 +137,14 @@ describe("mapToFormulaDraft golden payload", () => {
     expect(existing).toBeNull();
     expect(warnings.filter((w) => w.includes("sum to")).length).toBe(0);
   });
+
+  it("normalises dosage form codes, labels and aliases", () => {
+    expect(mapToFormulaDraft({ formula: { dosageForm: "LQ" } }, DB).draft.dosageForm).toBe("LQ");
+    expect(mapToFormulaDraft({ formula: { dosageForm: "liquid" } }, DB).draft.dosageForm).toBe("LQ");
+    expect(mapToFormulaDraft({ formula: { dosage_form: "Semi Solid" } }, DB).draft.dosageForm).toBe("SS");
+    expect(mapToFormulaDraft({ formula: { sediaan: "Compact Powder" } }, DB).draft.dosageForm).toBe("CP");
+    const unknown = mapToFormulaDraft({ formula: { dosageForm: "Serum" } }, DB);
+    expect(unknown.draft.dosageForm).toBe("");
+    expect(unknown.warnings).toContain("Dosage form 'Serum' not recognized - pick it manually");
+  });
 });

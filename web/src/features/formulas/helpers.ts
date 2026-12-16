@@ -11,7 +11,7 @@ export function emptyFormula(): Formula {
   return {
     id: "", kategori: "Skincare", customerId: "", urutan: 0, bj: 1, phMin: "", phMax: "",
     viscosity: "", stabTk: "-", stabTkul: "-", stabT50: "-", stabTm: "-",
-    productName: "", variant: "", pdrNo: "", specialHandling: [], dosageForm: "LQ", note: "", lines: [],
+    productName: "", variant: "", pdrNo: "", specialHandling: [], dosageForm: "", note: "", lines: [],
   };
 }
 export function emptyLab(id: string): FormulaLab {

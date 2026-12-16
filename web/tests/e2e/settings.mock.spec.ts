@@ -210,7 +210,9 @@ test("PDF import fills the composition tab without saving", async ({ page }) => 
   );
 
   await page.goto("/formulas");
-  await page.locator(".tbl tbody tr", { hasText: "TO01MR03" }).getByRole("button", { name: "Edit" }).click();
+  await page.getByLabel("Search formulas").fill("TO01MR03");
+  await page.locator("tr.ffs-row", { hasText: "TO01MR03" }).click();
+  await page.locator("tr.ffs-expander.open").getByRole("button", { name: "Edit" }).click();
   const body = page.locator(".modal-body");
   await body.locator('input[type="file"]').setInputFiles({
     name: "formula.pdf",

@@ -55,6 +55,21 @@ window.OCRImport = (function () {
     if (byNorm) return { code: byNorm.code, how: "norm" };
     return { code: "", how: "none" };
   }
+  var DOSAGE_FORMS = [["LQ", "Liquid"], ["CR", "Cream"], ["SS", "Semi-Solid"], ["LP", "Loose Powder"],
+    ["CP", "Compact Powder"], ["LS", "Lipstick"], ["ST", "Stick"]];
+  function parseDosageForm(raw, warnings) {
+    var s = str(raw);
+    if (!s) return "";
+    var byCode = DOSAGE_FORMS.filter(function (d) { return d[0].toLowerCase() === s.toLowerCase(); })[0];
+    if (byCode) return byCode[0];
+    var n = norm(s);
+    var byLabel = DOSAGE_FORMS.filter(function (d) {
+      return d[1].toLowerCase() === s.toLowerCase() || norm(d[1]) === n;
+    })[0];
+    if (byLabel) return byLabel[0];
+    warnings.push("Dosage form '" + s + "' not recognized - pick it manually");
+    return "";
+  }
   /* Field-missing warnings are owned by the n8n Normalize node;
      this function only adds master-match warnings, so the two
      sides never duplicate a message. */
@@ -64,7 +79,7 @@ window.OCRImport = (function () {
     var draft = {
       id: codeOf(f),
       kategori: String(f.kategori == null ? "" : f.kategori).trim(),
-      dosageForm: String(f.dosageForm == null ? "" : f.dosageForm).trim(),
+      dosageForm: parseDosageForm(f.dosageForm || f.dosage_form || f.form || f.sediaan, warnings),
       customerId: "", urutan: 0,
       bj: 1, phMin: "", phMax: "",
       viscosity: "", stabTk: "-", stabTkul: "-", stabT50: "-", stabTm: "-",

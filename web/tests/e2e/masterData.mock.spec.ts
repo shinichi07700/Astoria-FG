@@ -64,8 +64,13 @@ test("master data pages render against a mocked cloud", async ({ page }) => {
   await expect(page.locator(".tbl tbody tr")).toContainText("RM-1003");
 
   await page.goto("/formulas");
-  await expect(page.locator(".tbl tbody tr").first()).toBeVisible();
-  await page.getByRole("button", { name: "Edit" }).first().click();
+  const formulaRow = page.locator("tr.ffs-row").first();
+  await expect(formulaRow).toBeVisible();
+  await expect(page.locator(".ffs thead")).toContainText("Dosage");
+  await expect(formulaRow.locator(".ffs-form")).toHaveText(/\w+/);
+  await formulaRow.click();
+  await expect(page.locator("tr.ffs-expander.open")).toBeVisible();
+  await page.locator("tr.ffs-expander.open").getByRole("button", { name: "Edit" }).click();
   await expect(page.getByRole("button", { name: /Composition/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Lab specification/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /Stability/ })).toBeVisible();
@@ -97,9 +102,12 @@ test("guards trigger the expected validation toasts", async ({ page }) => {
   await expect(page.locator("#toast-root")).toContainText("Material is used in a BOM - cannot delete");
 
   await page.goto("/formulas");
-  await page.getByRole("button", { name: "New formula" }).click();
+  await page.getByRole("button", { name: /New Formula/i }).click();
   await page.getByRole("button", { name: "Save all" }).click();
   await expect(page.locator("#toast-root")).toContainText("Formula code is required");
+  await page.getByLabel("Formula code").fill("TEST-FFS-1");
+  await page.getByRole("button", { name: "Save all" }).click();
+  await expect(page.locator("#toast-root")).toContainText("Dosage form is required");
   await page.getByRole("button", { name: "Close" }).last().click();
 
   await page.goto("/packagings");

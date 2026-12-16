@@ -18,6 +18,7 @@ import { MachinePane } from "./panes/MachinePane";
 type Tab = "comp" | "lab" | "stab" | "machine";
 
 const KIND: Record<Tab, OcrKind> = { comp: "formula", lab: "lab", stab: "stab", machine: "machine" };
+const DOSAGE_OPTIONS: [string, string][] = [["", "— select dosage form —"], ...Engine.DOSAGE_FORMS];
 
 export function FormulaEditor({ row, isNew, onClose }: { row: Formula; isNew: boolean; onClose(): void }) {
   const db = useDb();
@@ -92,6 +93,7 @@ export function FormulaEditor({ row, isNew, onClose }: { row: Formula; isNew: bo
     const id = formula.id.trim();
     if (!id) return toast("Formula code is required", "err");
     if (!(Number(formula.bj) > 0)) return toast("BJ must be greater than 0", "err");
+    if (!formula.dosageForm) return toast("Dosage form is required", "err");
     if (isNew && db.formulas.some((f) => f.id === id)) return toast("Formula code already exists", "err");
     if (formula.lines.some((l) => !l.materialCode)) return toast("Every composition line needs a material", "err");
     const stamp = { status: "Draft", updated: Engine.todayISO(), by: db.meta.user.name };
@@ -170,7 +172,7 @@ export function FormulaEditor({ row, isNew, onClose }: { row: Formula; isNew: bo
                 options={Object.keys(Engine.APP_MAP).map((k) => [k, `${k} (${Engine.APP_MAP[k]})`] as [string, string])} />
             </Field>
             <Field label="Dosage form">
-              <Select value={formula.dosageForm} onChange={(v) => setFormula({ ...formula, dosageForm: v })} options={Engine.DOSAGE_FORMS} />
+              <Select value={formula.dosageForm} onChange={(v) => setFormula({ ...formula, dosageForm: v })} options={DOSAGE_OPTIONS} />
             </Field>
             <Field label="BJ (specific gravity)">
               <TextInput type="number" step="0.01" value={formula.bj} onChange={(e) => setFormula({ ...formula, bj: Number(e.target.value) })} />

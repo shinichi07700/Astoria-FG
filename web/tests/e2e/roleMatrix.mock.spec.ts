@@ -112,7 +112,7 @@ test("Marketing sees the dashboard feed entry and cannot create formulas", async
   await expect(feed).toContainText("CREATE Master F/G");
 
   await page.goto("/formulas");
-  await expect(page.getByRole("button", { name: "New formula" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /New Formula/i })).toHaveCount(0);
 });
 
 test("QA cannot open the user roster", async ({ page }) => {
