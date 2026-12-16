@@ -153,7 +153,7 @@ export function FormulaEditor({ row, isNew, onClose }: { row: Formula; isNew: bo
       {!busy && tab === "comp" && (
         <>
           <div className="form-grid">
-            <Field label="Formula code (FFS)"
+            <Field label="Formula code"
               hint={isNew ? "Becomes the FFS mirror on new F/G rows" : "Changing the code breaks existing F/G links — use a revision formula instead"}>
               <TextInput value={formula.id} disabled={!isNew} onChange={(e) => setFormula({ ...formula, id: e.target.value })} />
             </Field>

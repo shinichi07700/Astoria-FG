@@ -20,6 +20,7 @@ const STAB_CONDS = ["TK", "TKUL", "T50", "TM"];
 type Loose = Record<string, unknown>;
 
 function rec(v: unknown): Loose {
+  if (Array.isArray(v)) return rec(v[0]);
   return v && typeof v === "object" && !Array.isArray(v) ? (v as Loose) : {};
 }
 function arr(v: unknown): unknown[] {
@@ -82,9 +83,9 @@ function matchFormula(raw: unknown, db: OcrDb): Formula | null {
 }
 
 /* The doc "Kode" is the Formula Code. Prompts may emit it as formulaCode,
-   ffs or code - accept any so the user's n8n naming never breaks import. */
+   kodeFormula, ffs or code - accept any so the user's n8n naming never breaks import. */
 function codeOf(f: Loose): string {
-  return str(f.formulaCode || f.ffs || f.code);
+  return str(f.formulaCode || f.kodeFormula || f.ffs || f.code);
 }
 
 function warningsOf(p: Loose): string[] {

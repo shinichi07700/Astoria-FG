@@ -174,7 +174,7 @@ window.OCRImport = (function () {
   }
   /* The doc "Kode" is the Formula Code. Prompts may emit it as formulaCode,
      ffs or code - accept any so the user's n8n naming never breaks import. */
-  function codeOf(f) { return str(f.formulaCode || f.ffs || f.code); }
+  function codeOf(f) { return str(f.formulaCode || f.kodeFormula || f.ffs || f.code); }
   function ffsWarning(raw, hit, warnings) {
     if (!hit) warnings.push(str(raw) ? "Formula '" + str(raw) + "' not found in Master Formula - pick it manually"
                                      : "Formula Code not found in the document - pick it manually");
