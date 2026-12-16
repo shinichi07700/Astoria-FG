@@ -316,6 +316,7 @@ export type Database = {
           name: string
           pic: string
           sales: string
+          sales_ids: NonNullable<Json>
           terms: string
           updated_at: string
         }
@@ -328,6 +329,7 @@ export type Database = {
           name?: string
           pic?: string
           sales?: string
+          sales_ids?: NonNullable<Json>
           terms?: string
           updated_at?: string
         }
@@ -339,6 +341,7 @@ export type Database = {
           name?: string
           pic?: string
           sales?: string
+          sales_ids?: NonNullable<Json>
           terms?: string
           updated_at?: string
         }
@@ -686,6 +689,28 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      m_sales: {
+        Row: {
+          active: boolean
+          id: string
+          name: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          id: string
+          name?: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          id?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       m_supplier: {
         Row: {

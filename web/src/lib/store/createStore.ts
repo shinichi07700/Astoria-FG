@@ -10,9 +10,10 @@ import {
   type Formula, type FormulaLab, type FormulaMachine, type FormulaStab,
   type InventoryLot, type InventoryTxn, type IpcCheck, type IpcRecord, type IpcType, type LineClearance, type Material,
   type Meta, type Mixer, type Packaging, type PurchaseOrder, type PurchaseReq, type Release, type RequestDoc,
-  type SalesOrder, type SimRecord, type Staging, type Supplier, type WoBulkPhase, type WorkOrderBulk,
+  type SalesOrder, type SalesRep, type SimRecord, type Staging, type Supplier, type WoBulkPhase, type WorkOrderBulk,
   type WorkOrderPack,
 } from "./types";
+import { DEFAULT_SALES_REPS, parseSalesNames } from "../salesOptions";
 
 export const STORE_KEY = "astoria_fg_suite_v1";
 
@@ -205,13 +206,28 @@ export function normalizeDb(raw: Partial<Db> | null | undefined): Db {
     lastExpiryAudit: base.meta?.lastExpiryAudit ?? "",
     fgStatus: base.meta?.fgStatus ?? {},
   };
+  const salesReps: SalesRep[] = ((base.salesReps ?? DEFAULT_SALES_REPS) as SalesRep[]).map((r) => ({
+    id: String(r.id), name: String(r.name ?? ""), active: r.active !== false,
+  }));
+  const salesIdByName = new Map(salesReps.map((r) => [r.name.trim().toLowerCase(), r.id]));
+  const customers: Customer[] = ((base.customers ?? []) as Customer[]).map((c) => {
+    const rawIds = Array.isArray(c.salesIds) ? c.salesIds.map(String).filter(Boolean) : [];
+    const sales = c.sales ?? "";
+    const salesIds = rawIds.length || !sales.trim()
+      ? rawIds
+      : parseSalesNames(sales)
+        .map((name) => salesIdByName.get(name.toLowerCase()))
+        .filter((id): id is string => !!id);
+    return { ...c, email: c.email ?? "", sales, salesIds };
+  });
   const db: Db = {
     meta,
     fgs: (base.fgs ?? []) as Fg[],
     materials: ((base.materials ?? []) as Material[]).map((m) => ({
       ...m, sediaan: m.sediaan ?? "", appearance: m.appearance ?? "", remark: m.remark ?? "",
     })),
-    customers: base.customers ?? [],
+    customers,
+    salesReps,
     brands: base.brands ?? [],
     suppliers: base.suppliers ?? [],
     formulas: base.formulas ?? [],
@@ -275,6 +291,7 @@ export function sortFgDescCompare(a: Fg, b: Fg): number {
 
 interface MasterMap {
   customer: Customer;
+  sales: SalesRep;
   brand: Brand;
   supplier: Supplier;
   formula: Formula;
@@ -284,11 +301,12 @@ interface MasterMap {
   packaging: Packaging;
   mixer: Mixer;
 }
-type MasterStore = "customers" | "brands" | "suppliers" | "formulas"
+type MasterStore = "customers" | "salesReps" | "brands" | "suppliers" | "formulas"
   | "formulaLab" | "formulaStab" | "formulaMachine" | "packagings" | "mixers";
 
 const MASTER_CFG = {
   customer: { table: "m_customer", store: "customers", label: "Master Customer", describe: (c: Customer) => `${c.id} ${c.name || ""}` },
+  sales: { table: "m_sales", store: "salesReps", label: "Master Sales", describe: (s: SalesRep) => `${s.id} ${s.name || ""}` },
   brand: { table: "m_brand", store: "brands", label: "Master Brand", describe: (b: Brand) => `${b.id} ${b.name || ""}` },
   supplier: { table: "m_supplier", store: "suppliers", label: "Master Supplier", describe: (s: Supplier) => `${s.id} ${s.name || ""}` },
   formula: { table: "m_formula", store: "formulas", label: "Master Formula (FFS)", describe: (f: Formula) => `${f.id} kategori ${f.kategori || "-"} BJ ${f.bj || 1}` },
@@ -1545,6 +1563,7 @@ export function createStore(opts: {
     return list.find((r) => String((r as unknown as { id: string }).id) === String(id)) ?? null;
   }
   const customerById = (id: string) => masterById("customer", id);
+  const salesById = (id: string) => masterById("sales", id);
   const brandById = (id: string) => masterById("brand", id);
   const supplierById = (id: string) => masterById("supplier", id);
   const formulaById = (id: string) => masterById("formula", id);
@@ -1586,7 +1605,7 @@ export function createStore(opts: {
     matMap, fgById, bomByFg,
     saveFG, deleteFG, reviseFG, reviseFormulaFG, revisePackagingFG, recodeFG,
     saveMaterial, deleteMaterial, saveMaster, deleteMaster, masterById,
-    customerById, brandById, supplierById, formulaById, formulaLabById,
+    customerById, salesById, brandById, supplierById, formulaById, formulaLabById,
     formulaStabById, formulaMachineById, packagingById, mixerById,
     saveBOM, deleteBOM,
     soById, saveSalesOrder, transitionSO, deleteSalesOrder, savePpicRun,

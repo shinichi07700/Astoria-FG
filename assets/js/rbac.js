@@ -34,6 +34,7 @@ window.RBAC = (function () {
   /* Ownership of the pipeline masters introduced by migration 002 */
   var MASTER_EDITORS = {
     customers: ["Marketing"],
+    sales: ["Marketing"],
     brands: ["Marketing"],
     suppliers: ["Purchasing"],
     formulas: ["RND Formula"],
@@ -200,7 +201,7 @@ window.RBAC = (function () {
                      "Formula Product Specification", "Formula Test Result", "Formula Machine Setup"],
     "RND Kemas":    ["Master F/G", "Master Packaging (FPS)", "Bill of Material"],
     "Regulatory":   ["Master F/G"],
-    "Marketing":    ["Master Customer", "Master Brand", "Sales Order", "Master F/G"],
+    "Marketing":    ["Master Customer", "Master Sales", "Master Brand", "Sales Order", "Master F/G"],
     "PPIC":         ["Bill of Material", "PPIC Netting", "Sales Order", "Purchase Request",
                      "Material Request", "Order Simulation", "Mixer catalogue"],
     "Purchasing":   ["Master Supplier", "Master Material", "Purchase Order", "Inventory Lot",

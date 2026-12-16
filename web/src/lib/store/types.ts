@@ -64,7 +64,8 @@ export interface Material {
   remark: string;
 }
 
-export interface Customer { id: string; name: string; address: string; pic: string; contact: string; email: string; sales: string; terms: string }
+export interface Customer { id: string; name: string; address: string; pic: string; contact: string; email: string; sales: string; salesIds: string[]; terms: string }
+export interface SalesRep { id: string; name: string; active: boolean }
 export interface Brand { id: string; name: string; customerId: string }
 export interface Supplier { id: string; name: string; address: string; pic: string; contact: string; terms: string; category: string }
 
@@ -576,6 +577,7 @@ export interface Db {
   fgs: Fg[];
   materials: Material[];
   customers: Customer[];
+  salesReps: SalesRep[];
   brands: Brand[];
   suppliers: Supplier[];
   formulas: Formula[];

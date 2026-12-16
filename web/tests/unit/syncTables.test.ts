@@ -6,7 +6,7 @@ import { normalizeDb } from "../../src/lib/store/createStore";
 describe("sync tables", () => {
   it("registers the master, demand, inbound and execution tables in push order", () => {
     expect(TABLES.map((t) => t.name)).toEqual([
-      "m_supplier", "m_brand", "fg_master", "materials", "m_customer", "m_formula",
+      "m_supplier", "m_brand", "fg_master", "materials", "m_sales", "m_customer", "m_formula",
       "m_formula_lab", "m_formula_stab", "m_formula_machine", "m_packaging", "m_mixer", "boms",
       "t_sales_order", "t_purchase_req", "t_calloff", "t_work_order_bulk",
       "t_purchase_order", "t_inventory_lot", "t_inventory_txn", "t_staging",
@@ -16,16 +16,24 @@ describe("sync tables", () => {
     ]);
   });
 
-  it("round-trips customer email and sales through snake_case", () => {
+  it("round-trips customer email, sales and sales_ids through snake_case", () => {
     const cust = {
       id: "CUST-001", name: "PT Contoh", address: "Jl. Contoh 1", pic: "Bu Ani",
-      contact: "0812-0000-0000", email: "ani@contoh.co.id", sales: "Mora", terms: "Net 30",
+      contact: "0812-0000-0000", email: "ani@contoh.co.id", sales: "Mora; Dewi",
+      salesIds: ["SLS-001", "SLS-004"], terms: "Net 30",
     };
     const t = TABLES.find((x) => x.name === "m_customer")!;
     const row = t.toRow(cust);
-    expect(row).toMatchObject({ id: "CUST-001", email: "ani@contoh.co.id", sales: "Mora" });
-    expect(t.fromRow(row)).toMatchObject({ email: "ani@contoh.co.id", sales: "Mora" });
-    expect(t.fromRow({ id: "CUST-002", name: "Lama" })).toMatchObject({ email: "", sales: "" });
+    expect(row).toMatchObject({ id: "CUST-001", email: "ani@contoh.co.id", sales: "Mora; Dewi", sales_ids: ["SLS-001", "SLS-004"] });
+    expect(t.fromRow(row)).toMatchObject({ email: "ani@contoh.co.id", sales: "Mora; Dewi", salesIds: ["SLS-001", "SLS-004"] });
+    expect(t.fromRow({ id: "CUST-002", name: "Lama" })).toMatchObject({ email: "", sales: "", salesIds: [] });
+  });
+
+  it("round-trips sales reps through snake_case", () => {
+    const t = TABLES.find((x) => x.name === "m_sales")!;
+    const row = t.toRow({ id: "SLS-001", name: "Mora", active: true });
+    expect(row).toEqual({ id: "SLS-001", name: "Mora", active: true });
+    expect(t.fromRow({ id: "SLS-002", name: "Rizky", active: false })).toEqual({ id: "SLS-002", name: "Rizky", active: false });
   });
 
   it("round-trips purchase orders with supplier_id and null eta", () => {

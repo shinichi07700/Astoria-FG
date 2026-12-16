@@ -1,11 +1,12 @@
 import { useState } from "react";
-import type { Brand, Customer, Supplier } from "../../lib/store/types";
+import type { Brand, Customer, SalesRep, Supplier } from "../../lib/store/types";
 import { useDb, useRbac, useStore } from "../../store/StoreProvider";
 import {
-  Btn, Card, Chip, DataTable, Field, Modal, PageHead, Select, TextInput, Tag,
+  Btn, Card, CheckRow, Chip, DataTable, Field, Modal, PageHead, Select, Tag, TextInput,
   useConfirm, useToast, type Col,
 } from "../../ui/primitives";
 import { MATERIAL_TABS, ORIGIN_OPTIONS, categoryFor, categoryOptionsFor, defaultCategoryForTab, materialCategoryLabel, materialTabFor, originForCategory, type MaterialOrigin, type MaterialTabId } from "../../lib/categories";
+import { joinSalesNames, nextSalesCode, salesDisplay, sortSalesIds } from "../../lib/salesOptions";
 import { nextSupplierCode, partyError } from "./validate";
 
 function actionButtons(can: boolean, onEdit: () => void, onDelete: () => void) {
@@ -18,7 +19,7 @@ function actionButtons(can: boolean, onEdit: () => void, onDelete: () => void) {
 }
 
 /* ---------- customers ---------- */
-const emptyCustomer = (): Customer => ({ id: "", name: "", address: "", pic: "", contact: "", email: "", sales: "", terms: "Net 30" });
+const emptyCustomer = (): Customer => ({ id: "", name: "", address: "", pic: "", contact: "", email: "", sales: "", salesIds: [], terms: "Net 30" });
 
 export function CustomersPage() {
   const db = useDb();
@@ -30,6 +31,7 @@ export function CustomersPage() {
   const [draft, setDraft] = useState<Customer | null>(null);
   const [originalId, setOriginalId] = useState<string | null>(null);
   const sorted = db.customers.slice().sort((a, b) => a.id.localeCompare(b.id));
+  const salesReps = db.salesReps.slice().sort((a, b) => a.id.localeCompare(b.id));
 
   const cols: Col<Customer>[] = [
     { label: "Code", render: (c) => c.id },
@@ -37,11 +39,11 @@ export function CustomersPage() {
     { label: "PIC", render: (c) => c.pic },
     { label: "Contact", render: (c) => c.contact },
     { label: "Email", render: (c) => c.email || "-" },
-    { label: "Sales", render: (c) => c.sales || "-" },
+    { label: "Sales", render: (c) => salesDisplay(c, salesReps) || "-" },
     { label: "Terms", render: (c) => c.terms },
     {
       label: "Actions",
-      render: (c) => actionButtons(can, () => { setDraft({ ...c }); setOriginalId(c.id); }, () =>
+      render: (c) => actionButtons(can, () => { setDraft({ ...c, salesIds: [...(c.salesIds ?? [])] }); setOriginalId(c.id); }, () =>
         confirm(`Delete customer ${c.id}? BOMs keep their text reference.`, () => {
           store.deleteMaster("customer", c.id); toast("Customer deleted", "ok");
         }, "Yes, delete")),
@@ -52,9 +54,11 @@ export function CustomersPage() {
     if (!draft) return;
     const err = partyError(draft, db.customers, originalId === null);
     if (err) return toast(err, "err");
+    const salesIds = sortSalesIds(draft.salesIds ?? [], salesReps);
+    const sales = joinSalesNames(salesIds.map((id) => salesReps.find((r) => r.id === id)?.name ?? ""));
     store.saveMaster("customer", {
       ...draft, id: draft.id.trim(), name: draft.name.trim(), pic: draft.pic.trim(),
-      contact: draft.contact.trim(), email: draft.email.trim(), sales: draft.sales.trim(),
+      contact: draft.contact.trim(), email: draft.email.trim(), sales, salesIds,
       terms: draft.terms.trim(), address: draft.address.trim(),
     }, originalId === null, originalId);
     setDraft(null); setOriginalId(null); toast("Customer saved", "ok");
@@ -76,8 +80,120 @@ export function CustomersPage() {
             <Field label="PIC"><TextInput value={draft.pic} onChange={(e) => setDraft({ ...draft, pic: e.target.value })} /></Field>
             <Field label="Contact"><TextInput value={draft.contact} onChange={(e) => setDraft({ ...draft, contact: e.target.value })} /></Field>
             <Field label="Email"><TextInput value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} /></Field>
-            <Field label="Sales"><TextInput value={draft.sales} onChange={(e) => setDraft({ ...draft, sales: e.target.value })} /></Field>
+            <Field label="Sales" hint="Select one or more sales reps">
+              <SalesPicker value={draft.salesIds} reps={salesReps}
+                onChange={(salesIds) => setDraft({ ...draft, salesIds })} />
+            </Field>
             <Field label="Terms"><TextInput value={draft.terms} onChange={(e) => setDraft({ ...draft, terms: e.target.value })} /></Field>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+function SalesPicker(props: { value: string[]; reps: SalesRep[]; onChange(ids: string[]): void }) {
+  const [open, setOpen] = useState(false);
+  const selected = sortSalesIds(props.value ?? [], props.reps);
+  const byId = new Map(props.reps.map((r) => [r.id, r]));
+  const options = props.reps.filter((r) => r.active || selected.includes(r.id));
+  const toggle = (id: string) => {
+    const next = selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id];
+    props.onChange(sortSalesIds(next, props.reps));
+  };
+  return (
+    <>
+      <button type="button" className="input"
+        style={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center", textAlign: "left", cursor: "pointer", minHeight: 34 }}
+        onClick={() => setOpen((o) => !o)}>
+        {selected.length === 0
+          ? <span className="hint">— select sales —</span>
+          : selected.map((id) => {
+            const rep = byId.get(id);
+            return <Tag key={id}>{rep?.name || id}{rep && !rep.active ? " (inactive)" : ""}</Tag>;
+          })}
+      </button>
+      {open && (
+        <div style={{ border: "1px solid var(--line-strong)", borderRadius: 8, padding: 6, maxHeight: 190, overflowY: "auto", display: "flex", flexDirection: "column", gap: 2, background: "var(--card)" }}>
+          {options.length === 0 && <span className="hint">No active sales reps — add one in Master Sales.</span>}
+          {options.map((r) => (
+            <label key={r.id} className="check-row" style={{ marginBottom: 0, padding: "2px 4px" }}>
+              <input type="checkbox" checked={selected.includes(r.id)} onChange={() => toggle(r.id)} />
+              <span>{r.name}{!r.active ? " (inactive)" : ""}</span>
+            </label>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+/* ---------- sales reps ---------- */
+const emptySalesRep = (id = ""): SalesRep => ({ id, name: "", active: true });
+
+export function SalesPage() {
+  const db = useDb();
+  const store = useStore();
+  const rbac = useRbac();
+  const toast = useToast();
+  const can = rbac.canEditMaster("sales");
+  const [draft, setDraft] = useState<SalesRep | null>(null);
+  const [originalId, setOriginalId] = useState<string | null>(null);
+  const sorted = db.salesReps.slice().sort((a, b) => a.id.localeCompare(b.id));
+  const custCount = (id: string) => db.customers.filter((c) => (c.salesIds ?? []).includes(id)).length;
+
+  const cols: Col<SalesRep>[] = [
+    { label: "Code", render: (s) => s.id },
+    { label: "Sales name", render: (s) => s.name },
+    { label: "Status", render: (s) => s.active !== false ? <Tag>Active</Tag> : <span className="hint">Inactive</span> },
+    { label: "Customers", cls: "num", render: (s) => String(custCount(s.id)) },
+    {
+      label: "Actions",
+      render: (s) => can ? (
+        <div className="btn-row">
+          <Btn onClick={() => { setDraft({ ...s, active: s.active !== false }); setOriginalId(s.id); }}>Edit</Btn>
+          <Btn onClick={() => toggleActive(s)}>{s.active !== false ? "Deactivate" : "Activate"}</Btn>
+        </div>
+      ) : <span className="hint">Read only</span>,
+    },
+  ];
+
+  function toggleActive(s: SalesRep) {
+    const active = s.active === false;
+    store.saveMaster("sales", { ...s, active }, false, s.id);
+    toast(active ? "Sales rep activated" : "Sales rep deactivated", "ok");
+  }
+
+  function save() {
+    if (!draft) return;
+    const err = partyError(draft, db.salesReps, originalId === null);
+    if (err) return toast(err, "err");
+    const name = draft.name.trim();
+    if (db.salesReps.some((s) => s.id !== originalId && s.name.trim().toLowerCase() === name.toLowerCase())) {
+      return toast("Sales name already exists", "err");
+    }
+    store.saveMaster("sales", { ...draft, id: draft.id.trim(), name, active: draft.active !== false }, originalId === null, originalId);
+    setDraft(null); setOriginalId(null); toast("Sales rep saved", "ok");
+  }
+
+  return (
+    <>
+      <PageHead title="Master Sales" sub={`${db.salesReps.length} sales reps`}
+        actions={can ? <Btn variant="primary" onClick={() => { setDraft(emptySalesRep(nextSalesCode(db.salesReps.map((s) => s.id)))); setOriginalId(null); }}>New sales</Btn> : undefined} />
+      <Card title="Sales reps" tight>
+        <DataTable cols={cols} rows={sorted} getKey={(s) => s.id} emptyText="No sales reps yet." />
+      </Card>
+      {draft && (
+        <Modal title={originalId ? `Edit ${originalId}` : "New sales rep"} onClose={() => setDraft(null)} actions={[{ label: "Save", cls: "primary", onClick: save }]}>
+          <div className="form-grid">
+            <Field label="Sales code" hint={originalId === null ? "Generated automatically" : "Linked by code to customers"}>
+              <TextInput value={draft.id} disabled readOnly />
+            </Field>
+            <Field label="Sales name"><TextInput value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field>
+            <Field label="Status">
+              <CheckRow label="Active — available for new customer selection" checked={draft.active !== false}
+                onChange={(active) => setDraft({ ...draft, active })} />
+            </Field>
           </div>
         </Modal>
       )}

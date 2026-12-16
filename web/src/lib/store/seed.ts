@@ -1,4 +1,5 @@
 import type { Bom, BomItem, Brand, Customer, Db, Fg, Formula, Material, Mixer, Packaging } from "./types";
+import { DEFAULT_SALES_REPS } from "../salesOptions";
 
 function mat(code: string, name: string, category: string, unit: string, stockQty: number, supplier = "", stocked = true): Material {
   return { code, name, category, unit, stockQty, stocked, supplier, supplierId: "", moq: 0, leadDays: 0, supplierLinks: [], sediaan: "", appearance: "", remark: "" };
@@ -119,7 +120,7 @@ export function seed(): Db {
     if (!seenBrand[f.brandId]) {
       seenBrand[f.brandId] = true;
       const nm = BRAND_NAME[f.brandId] ?? f.brandId;
-      customers.push({ id: cid, name: nm, address: "", pic: "", contact: "", email: "", sales: "", terms: "Net 30" });
+      customers.push({ id: cid, name: nm, address: "", pic: "", contact: "", email: "", sales: "", salesIds: [], terms: "Net 30" });
       brands.push({ id: f.brandId, name: nm, customerId: cid });
     }
     if (!seenFormula[f.ffs]) {
@@ -147,7 +148,7 @@ export function seed(): Db {
       seq: { bom: 1, mr: 0, pr: 0, sim: 0 },
       expWarnDays: 90, lastExpiryAudit: "", fgStatus: {},
     },
-    materials, customers, brands, formulas, packagings, fgs, boms, mixers,
+    materials, customers, salesReps: DEFAULT_SALES_REPS.map((r) => ({ ...r })), brands, formulas, packagings, fgs, boms, mixers,
     suppliers: [], formulaLab: [], formulaStab: [], formulaMachine: [],
     salesOrders: [], purchaseReqs: [], calloffs: [], workOrdersBulk: [],
     purchaseOrders: [], inventoryLots: [], inventoryTxns: [], stagings: [],

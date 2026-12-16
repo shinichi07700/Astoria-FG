@@ -3,6 +3,7 @@ export const NAV = [
   { id: "fg", label: "Master F/G", group: "Master Data" },
   { id: "materials", label: "Master Material", group: "Master Data" },
   { id: "customers", label: "Master Customer", group: "Master Data" },
+  { id: "sales", label: "Master Sales", group: "Master Data" },
   { id: "brands", label: "Master Brand", group: "Master Data" },
   { id: "suppliers", label: "Master Supplier", group: "Master Data" },
   { id: "formulas", label: "Master Formula", group: "Master Data" },
