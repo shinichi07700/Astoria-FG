@@ -5,6 +5,8 @@ import {
 import { SYNC_LABEL, useDb, useStore, useSyncEngine, useSyncStatus } from "../../store/StoreProvider";
 import { useSession, useSessionOps } from "../auth/SessionProvider";
 import { signOut, upsertProfile } from "../../lib/auth";
+import { getSupabase } from "../../lib/supabase";
+import type { Json } from "../../lib/database.types";
 import { ROLES } from "../../lib/rbac";
 import { buildDemoPipeline } from "../../lib/store/demoSeed";
 import {
@@ -15,6 +17,9 @@ import {
 const ROLE_OPTIONS = ROLES.map((r) => [r, r] as [string, string]);
 
 type StatState = AuditStats | "loading" | "error";
+
+const EMPTY_OCR_HOOKS = { formula: "", lab: "", stab: "", machine: "" };
+type OcrHookKey = keyof typeof EMPTY_OCR_HOOKS;
 
 export function SettingsPage() {
   const session = useSession();
@@ -32,6 +37,7 @@ export function SettingsPage() {
   const [email, setEmail] = useState(session.state === "signedIn" ? session.user.email : db.meta.user.email);
   const [role, setRole] = useState(session.state === "signedIn" ? session.role : db.meta.user.role);
   const [warn, setWarn] = useState(String(db.meta.expWarnDays || 90));
+  const [ocrHooks, setOcrHooks] = useState(EMPTY_OCR_HOOKS);
   const [stats, setStats] = useState<StatState>("loading");
   /* oxlint-disable-next-line react/purity -- retention floor is computed when the page opens */
   const [pruneDay, setPruneDay] = useState(floorDate(Date.now()));
@@ -48,6 +54,31 @@ export function SettingsPage() {
 
   /* oxlint-disable-next-line react/set-state-in-effect -- audit stats arrive from Supabase, not the store */
   useEffect(() => { loadStats(); }, [loadStats]);
+
+  /* oxlint-disable-next-line react/set-state-in-effect -- webhook URLs arrive from Supabase, not the store */
+  useEffect(() => {
+    if (session.state !== "signedIn" || session.role !== "Admin") return;
+    let cancelled = false;
+    void getSupabase()
+      .from("meta_kv")
+      .select("value")
+      .eq("key", "ocr_webhooks")
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (cancelled) return;
+        if (error) { toast("Could not load PDF import webhooks: " + error.message, "err"); return; }
+        const v = data?.value && typeof data.value === "object" && !Array.isArray(data.value)
+          ? data.value as unknown as Record<string, unknown>
+          : {};
+        setOcrHooks({
+          formula: typeof v.formula === "string" ? v.formula : "",
+          lab: typeof v.lab === "string" ? v.lab : "",
+          stab: typeof v.stab === "string" ? v.stab : "",
+          machine: typeof v.machine === "string" ? v.machine : "",
+        });
+      });
+    return () => { cancelled = true; };
+  }, [session.state, session.role, toast]);
 
   if (session.state !== "signedIn" || session.role !== "Admin") {
     return (
@@ -75,6 +106,25 @@ export function SettingsPage() {
     }
     void ops.reload();
     toast("Settings saved");
+  }
+
+  async function saveOcrHooks() {
+    const value = {
+      formula: ocrHooks.formula.trim(),
+      lab: ocrHooks.lab.trim(),
+      stab: ocrHooks.stab.trim(),
+      machine: ocrHooks.machine.trim(),
+    };
+    const { error } = await getSupabase()
+      .from("meta_kv")
+      .upsert({ key: "ocr_webhooks", value: value as Json }, { onConflict: "key" });
+    if (error) { toast("Webhook save failed: " + error.message, "err"); return; }
+    setOcrHooks(value);
+    toast("PDF import webhooks saved");
+  }
+
+  function patchHook(key: OcrHookKey, value: string) {
+    setOcrHooks((h) => ({ ...h, [key]: value }));
   }
 
   async function importFile(file: File | undefined) {
@@ -154,6 +204,34 @@ export function SettingsPage() {
           </Field>
           <Field label="NA expiry warning window (days)">
             <TextInput type="number" step="1" min="1" value={warn} onChange={(e) => setWarn(e.target.value)} />
+          </Field>
+        </div>
+      </Card>
+
+      <Card
+        title="PDF import webhooks"
+        actions={<Btn variant="primary" onClick={() => { void saveOcrHooks(); }}>Save webhooks</Btn>}
+      >
+        <p className="muted" style={{ margin: "0 0 10px", fontSize: 12.8, lineHeight: 1.6 }}>
+          Full production POST webhook URL from each n8n workflow. Leave a field blank to use the
+          server default. The <code>X-Astoria-Token</code> header is still attached server-side.
+        </p>
+        <div className="form-grid">
+          <Field label="Composition (Master Formula)">
+            <TextInput type="url" placeholder="https://…/webhook/astoria/formula-ocr"
+              value={ocrHooks.formula} onChange={(e) => patchHook("formula", e.target.value)} />
+          </Field>
+          <Field label="Lab specification">
+            <TextInput type="url" placeholder="https://…/webhook/astoria/lab-ocr"
+              value={ocrHooks.lab} onChange={(e) => patchHook("lab", e.target.value)} />
+          </Field>
+          <Field label="Stability">
+            <TextInput type="url" placeholder="https://…/webhook/astoria/stab-ocr"
+              value={ocrHooks.stab} onChange={(e) => patchHook("stab", e.target.value)} />
+          </Field>
+          <Field label="Machine setup">
+            <TextInput type="url" placeholder="https://…/webhook/astoria/machine-ocr"
+              value={ocrHooks.machine} onChange={(e) => patchHook("machine", e.target.value)} />
           </Field>
         </div>
       </Card>

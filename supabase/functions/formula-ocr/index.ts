@@ -29,7 +29,17 @@ Deno.serve(async (req) => {
     stab: Deno.env.get("N8N_OCR_STAB_URL"),
     machine: Deno.env.get("N8N_OCR_MACHINE_URL"),
   };
-  const upstreamUrl = envByKind[kind];
+  const { data: ocrRow } = await supabase
+    .from("meta_kv")
+    .select("value")
+    .eq("key", "ocr_webhooks")
+    .maybeSingle();
+  const savedValue = ocrRow?.value as unknown;
+  const saved = savedValue && typeof savedValue === "object" && !Array.isArray(savedValue)
+    ? savedValue as Record<string, unknown>
+    : {};
+  const savedUrl = typeof saved[kind] === "string" ? saved[kind].trim() : "";
+  const upstreamUrl = savedUrl || envByKind[kind];
   const upstreamToken = Deno.env.get("N8N_OCR_TOKEN");
   if (!upstreamUrl || !upstreamToken) return json({ error: `${kind} OCR is not configured` }, 503);
 
