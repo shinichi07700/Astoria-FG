@@ -61,7 +61,7 @@ const DOSAGE_FORMS: [string, string][] = [
   ["LQ", "Liquid"], ["CR", "Cream"], ["SS", "Semi-Solid"], ["LP", "Loose Powder"],
   ["CP", "Compact Powder"], ["LS", "Lipstick"], ["ST", "Stick"],
 ];
-const SKU_RE = /^[A-Z]{3}(EY|FC|LP|SK|CL|SN|BD|HC)(LQ|CR|SS|LP|CP|LS|ST)\d{3}[A-Z]\d{2}$/;
+const SKU_RE = /^[A-Z]{3}(EY|FC|LP|SK|CL|SN|BD|HC)(LQ|CR|SS|LP|CP|LS|ST)(?!000)\d{3}[A-Z]\d{2}$/;
 
 function appOf(kategori: string | undefined): string { return APP_MAP[kategori ?? ""] ?? ""; }
 function pad(n: number | string, w: number): string { return String(n).padStart(w, "0"); }

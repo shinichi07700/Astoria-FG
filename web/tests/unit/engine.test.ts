@@ -16,6 +16,7 @@ describe("Engine", () => {
     expect(Engine.skuCode({ brand: "MSL", app: "SK", form: "LQ", seq: 1, size: "A", rev: 1 }))
       .toBe("MSLSKLQ001A01");
     expect(Engine.validSkuCode("MSLSKLQ001A01")).toBe(true);
+    expect(Engine.validSkuCode("MSLSKLQ000A01")).toBe(false);
     expect(Engine.validSkuCode("MSLXX")).toBe(false);
   });
 

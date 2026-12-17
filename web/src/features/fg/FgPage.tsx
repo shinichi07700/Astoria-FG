@@ -2,12 +2,15 @@ import { useState } from "react";
 import { Engine } from "../../lib/engine";
 import type { Db, Fg } from "../../lib/store/types";
 import { sortFgRecentCompare } from "../../lib/store/createStore";
-import { useDb, useRbac, useStore } from "../../store/StoreProvider";
+import { getSupabase } from "../../lib/supabase";
+import { useDb, useRbac, useStore, useSyncEngine } from "../../store/StoreProvider";
+import { useSession } from "../auth/SessionProvider";
 import {
   Btn, Card, CheckRow, Chip, ComboBox, DataTable, Field, Modal, PageHead, StatusPill, Tag, TextInput,
   useConfirm, useToast, type Col,
 } from "../../ui/primitives";
-import { deriveSku } from "./derive";
+import { deriveSku, overflowMessage } from "./derive";
+import { saveNewFg } from "./fgCloud";
 
 const CHIPS = ["ALL", "Aktif", "Pending BPOM", "Non Aktif", "DISCONTINUE"] as const;
 type ChipFilter = typeof CHIPS[number];
@@ -116,6 +119,9 @@ export function FgEditor({ row, isNew, onClose }: { row: Fg; isNew: boolean; onC
   const store = useStore();
   const rbac = useRbac();
   const toast = useToast();
+  const session = useSession();
+  const engine = useSyncEngine();
+  const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState<Fg>(row);
   const issued = !isNew && isIssued(row);
   const legacy = !issued && !!(draft.ffs || draft.fps);
@@ -137,7 +143,8 @@ export function FgEditor({ row, isNew, onClose }: { row: Fg; isNew: boolean; onC
     draft.formulaId || draft.ffs, draft.packagingId || draft.fps, draft.kodeNA, draft.tglExpire, draft.discontinue,
   );
 
-  function save() {
+  async function save() {
+    if (saving) return;
     if (issued) {
       const next: Fg = { ...draft, ffs: draft.formulaId, fps: draft.packagingId };
       store.saveFG({ ...next, app: row.app, form: row.form, seq: row.seq, sizeLetter: row.sizeLetter, nettoMl: row.nettoMl, rev: row.rev, kodeFG: row.kodeFG }, false, row.id);
@@ -154,16 +161,44 @@ export function FgEditor({ row, isNew, onClose }: { row: Fg; isNew: boolean; onC
     if (!Engine.appOf(formula.kategori)) return toast("Formula has no category", "err");
     if (!formula.dosageForm) return toast("Formula has no dosage form", "err");
     if (!draft.packagingId || !pack) return toast("FPS packaging is required", "err");
-    const d = deriveSku(db, draft);
-    if (!Engine.validSkuCode(d.kode)) return toast("Invalid SKU code", "err");
-    if (isNew && db.fgs.some((f) => f.kodeFG === d.kode)) return toast("SKU already exists", "err");
-    const next: Fg = {
-      ...draft, ffs: draft.formulaId, fps: draft.packagingId,
-      app: d.app, form: d.form, seq: d.seq, sizeLetter: d.sizeLetter,
-      nettoMl: d.nettoMl, rev: d.rev, kodeFG: d.kode, id: isNew ? d.kode : draft.id,
-    };
-    store.saveFG(next, isNew, isNew ? null : row.id);
-    toast("F/G saved", "ok"); onClose();
+
+    if (!isNew) {
+      const d = deriveSku(db, draft);
+      if (d.overflow) return toast(overflowMessage(d.overflow), "err");
+      if (!Engine.validSkuCode(d.kode)) return toast("Invalid SKU code", "err");
+      const next: Fg = {
+        ...draft, ffs: draft.formulaId, fps: draft.packagingId,
+        app: d.app, form: d.form, seq: d.seq, sizeLetter: d.sizeLetter,
+        nettoMl: d.nettoMl, rev: d.rev, kodeFG: d.kode, id: draft.id,
+      };
+      store.saveFG(next, false, row.id);
+      toast("F/G saved", "ok"); onClose(); return;
+    }
+
+    const localD = deriveSku(db, draft);
+    if (localD.overflow) return toast(overflowMessage(localD.overflow), "err");
+    if (!Engine.validSkuCode(localD.kode)) return toast("Invalid SKU code", "err");
+    if (db.fgs.some((f) => f.kodeFG === localD.kode || f.id === localD.kode)) return toast("SKU already exists", "err");
+
+    setSaving(true);
+    try {
+      const online = session.state === "signedIn" && (typeof navigator === "undefined" || navigator.onLine);
+      let client = null;
+      if (online) { try { client = getSupabase(); } catch { client = null; } }
+      const res = await saveNewFg({
+        client, db, draft, local: db.fgs, pending: engine?.pendingMarks() ?? [],
+      });
+      if (res.kind === "overflow") return toast(overflowMessage(res.overflow), "err");
+      if (res.kind === "duplicate") return toast(`SKU already exists: ${res.kode}`, "err");
+      if (res.kind === "conflict") return toast("Could not reserve a unique SKU code — please try Save again", "err");
+      store.saveFG(res.rec, true, null);
+      toast(res.refreshed ? `F/G saved — code auto-updated to ${res.rec.kodeFG}` : "F/G saved", "ok");
+      onClose();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Save failed", "err");
+    } finally {
+      setSaving(false);
+    }
   }
 
   const lockSegments = issued;
@@ -220,7 +255,10 @@ export function FgEditor({ row, isNew, onClose }: { row: Fg; isNew: boolean; onC
         <div className="card" style={{ marginTop: 12, background: "#fbf7f2" }}>
           <div className="card-body">
             <div><b>SKU preview</b> {lockSegments && <span className="hint">(segments frozen — use Rev F / Rev P)</span>}</div>
-            <div style={{ fontSize: 20, letterSpacing: 1, margin: "6px 0" }}>{derived?.kode || draft.kodeFG || "—"}</div>
+            <div style={{ fontSize: 20, letterSpacing: 1, margin: "6px 0" }}>{derived?.overflow ? "—" : derived?.kode || draft.kodeFG || "—"}</div>
+            {derived?.overflow && (
+              <div style={{ color: "#b42318", fontWeight: 600, marginBottom: 6 }}>{overflowMessage(derived.overflow)}</div>
+            )}
             <div className="hint">
               Brand {draft.brandId || "—"} · App {derived?.app || "—"} · Form {derived?.form || "—"} ·
               Seq {derived?.seq ?? "—"} · Size {derived?.sizeLetter || "—"} · Netto {derived?.nettoMl ?? "—"} mL · Rev {derived?.rev ?? "—"}

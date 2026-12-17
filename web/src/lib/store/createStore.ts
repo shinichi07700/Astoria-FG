@@ -472,9 +472,16 @@ export function createStore(opts: {
       if (formula && !rec.form) rec.form = formula.dosageForm;
       if (pack && !rec.nettoMl) rec.nettoMl = Number(pack.volumeMl) || 0;
       if (pack && !rec.rev) rec.rev = Number(pack.revisi) || 1;
-      if (!rec.seq) rec.seq = Engine.seqFor(db.fgs, rec.brandId, rec.app, rec.form, rec.formulaId);
-      if (!rec.sizeLetter) rec.sizeLetter = Engine.sizeFor(db.fgs, rec.brandId, rec.app, rec.form, rec.seq, rec.nettoMl);
+      if (!rec.seq) {
+        rec.seq = Engine.seqFor(db.fgs, rec.brandId, rec.app, rec.form, rec.formulaId);
+        if (!rec.seq) throw new Error("Sequence overflow — max 999 for this brand/category/form");
+      }
+      if (!rec.sizeLetter) {
+        rec.sizeLetter = Engine.sizeFor(db.fgs, rec.brandId, rec.app, rec.form, rec.seq, rec.nettoMl);
+        if (!rec.sizeLetter) throw new Error("Size overflow — max 26 sizes for this sequence");
+      }
       rec.kodeFG = Engine.skuCode({ brand: rec.brandId, app: rec.app, form: rec.form, seq: rec.seq, size: rec.sizeLetter, rev: rec.rev });
+      if (!Engine.validSkuCode(rec.kodeFG)) throw new Error("Invalid SKU code");
       if (isNew) rec.id = rec.kodeFG;
     } else {
       rec.kodeFG = Engine.kodeFG(rec.ffs, rec.fps);

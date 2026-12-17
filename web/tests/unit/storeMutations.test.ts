@@ -50,6 +50,19 @@ describe("F/G mutations", () => {
     expect(sync.marks).toContain("fg_master:MSLSKLQ001A01:upsert");
   });
 
+  it("blocks sequence overflow when deriving a new SKU", () => {
+    const { store } = freshStore();
+    const base = store.get().formulas.find((f) => f.id === "TO01MR03")!;
+    store.saveMaster("formula", { ...base, id: "NEW-F" }, true);
+    store.get().fgs.push(blankFg({
+      id: "MSLSKLQ999A01", kodeFG: "MSLSKLQ999A01", brandId: "MSL", formulaId: "OTHER-F", packagingId: "P",
+      app: "SK", form: "LQ", seq: 999, sizeLetter: "A", rev: 1, nettoMl: 100,
+    }));
+    expect(() => store.saveFG(blankFg({
+      deskripsi: "Overflow", brandId: "MSL", formulaId: "NEW-F", packagingId: "100200100",
+    }), true)).toThrow(/Sequence overflow/);
+  });
+
   it("falls back to the legacy FFS|FPS id when masters are absent", () => {
     const { store } = freshStore();
     const saved = store.saveFG(blankFg({ ffs: "FFS1", fps: "FPS1", deskripsi: "Legacy" }), true);
