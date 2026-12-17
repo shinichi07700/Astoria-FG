@@ -41,10 +41,16 @@ export function num(v: unknown): number | null {
   return Number.isNaN(n) ? null : n;
 }
 
+const OBS_STATUS: Record<string, string> = {
+  ok: "OK", okay: "OK", pass: "OK", passed: "OK", lulus: "OK",
+  obs: "Obs", observed: "Obs", running: "Obs", pararel: "Obs", parallel: "Obs",
+  fail: "FAIL", failed: "FAIL", gagal: "FAIL",
+};
+
 export function stab(v: unknown): string {
-  const s = String(v ?? "").trim().toLowerCase();
+  const s = String(v ?? "").trim().toLowerCase().replace(/\s+/g, " ");
   if (!s) return "-";
-  return ["Running", "Pass", "Fail"].find((x) => x.toLowerCase() === s) ?? "-";
+  return OBS_STATUS[s] ?? "-";
 }
 
 export function matchCustomer(raw: unknown, db: OcrDb): { id: string; how: string } {

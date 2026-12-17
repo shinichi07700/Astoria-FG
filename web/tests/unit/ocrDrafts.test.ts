@@ -45,9 +45,11 @@ describe("ocr draft utilities", () => {
   });
 
   it("maps stability words to their canonical form", () => {
-    expect(stab("pass")).toBe("Pass");
-    expect(stab(" Running ")).toBe("Running");
-    expect(stab("FAIL")).toBe("Fail");
+    expect(stab("pass")).toBe("OK");
+    expect(stab("OK")).toBe("OK");
+    expect(stab(" Running ")).toBe("Obs");
+    expect(stab("Pararel")).toBe("Obs");
+    expect(stab("FAIL")).toBe("FAIL");
     expect(stab("-")).toBe("-");
     expect(stab("")).toBe("-");
     expect(stab("n/a")).toBe("-");

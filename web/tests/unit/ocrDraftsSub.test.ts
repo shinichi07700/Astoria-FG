@@ -77,7 +77,7 @@ describe("mapToStabDraft", () => {
     expect(draft.weeksObserved).toBe(4);
     expect(draft.panelRef).toBe("P-1");
     expect(draft.obs).toEqual([
-      { cond: "TK", status: "Pass", note: "ok", week: 4 },
+      { cond: "TK", status: "OK", note: "ok", week: 4 },
       { cond: "TM", status: "-", note: "", week: 0 },
     ]);
     expect(warnings).toContain("Unknown stability condition 'XYZ' - ignored");

@@ -75,11 +75,11 @@ are ignored, missing values stay blank with a warning, nothing is invented.
 ```
 
 `stability` — one observation row per condition per cycle; `cond` is TK / TKUL / T50 / TM,
-`status` is Running / Pass / Fail (anything else becomes "-"):
+`status` is OK / Obs / FAIL (anything else becomes "-"):
 ```json
 { "ffs": "MR03-BN-01", "startDate": "2026-10-01", "protocol": "12 weeks, 4 conditions",
   "weeksTotal": 12, "weeksObserved": 4,
-  "obs": [ { "cond": "TK", "status": "Pass", "week": 4, "note": "no separation" } ],
+  "obs": [ { "cond": "TK", "status": "OK", "week": 4, "note": "no separation" } ],
   "note": "" }
 ```
 
