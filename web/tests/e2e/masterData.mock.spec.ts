@@ -211,3 +211,19 @@ test("brand editor links one brand to several customers and both customers list 
   await expect(page.locator(".tbl tbody tr", { hasText: "CUST-LVR" })).toContainText("MSL");
   await expect(page.locator(".tbl tbody tr", { hasText: "CUST-MSL" })).toContainText("MSL");
 });
+
+test("new brand locks the code field and derives three letters from the name", async ({ page }) => {
+  await mockCloud(page);
+  await page.goto("/brands");
+  await page.getByRole("button", { name: "New brand" }).click();
+  const code = page.getByLabel("Brand code");
+  await expect(code).toBeDisabled();
+  await expect(code).toHaveValue("");
+  await page.getByLabel("Brand name", { exact: true }).fill("Glow Lab");
+  await expect(code).toHaveValue("GLW");
+  await page.locator(".modal-body button.input").click();
+  await page.locator(".modal-body label.check-row", { hasText: "CUST-MSL" }).locator("input").check();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator("#toast-root")).toContainText("Brand saved");
+  await expect(page.locator(".tbl tbody tr", { hasText: "GLW" })).toContainText("Glow Lab");
+});

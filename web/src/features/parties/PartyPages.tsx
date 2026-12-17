@@ -8,6 +8,7 @@ import {
 import { MATERIAL_TABS, ORIGIN_OPTIONS, categoryFor, categoryOptionsFor, defaultCategoryForTab, materialCategoryLabel, materialTabFor, originForCategory, type MaterialOrigin, type MaterialTabId } from "../../lib/categories";
 import { joinSalesNames, nextSalesCode, salesDisplay, sortSalesIds } from "../../lib/salesOptions";
 import { brandCustomerIds, brandsForCustomer } from "../../lib/brandOptions";
+import { deriveBrandCode } from "../../lib/brandCode";
 import { nextCustomerCode, nextSupplierCode, partyError } from "./validate";
 
 function actionButtons(can: boolean, onEdit: () => void, onDelete: () => void) {
@@ -252,12 +253,16 @@ export function BrandsPage() {
 
   function save() {
     if (!draft) return;
-    const err = partyError(draft, db.brands, originalId === null);
+    const taken = db.brands.map((b) => b.id);
+    const id = originalId === null ? deriveBrandCode(draft.name, taken) : draft.id.trim();
+    if (!draft.name.trim()) return toast("Brand name is required", "err");
+    if (!id) return toast("Brand name must contain letters", "err");
+    const err = partyError({ ...draft, id }, db.brands, originalId === null);
     if (err) return toast(err, "err");
     const customerIds = [...new Set(draft.customerIds ?? [])].filter(Boolean).sort((a, b) => a.localeCompare(b));
     if (!customerIds.length) return toast("Select at least one customer", "err");
     store.saveMaster("brand", {
-      ...draft, id: draft.id.trim(), name: draft.name.trim(),
+      ...draft, id, name: draft.name.trim(),
       customerIds, customerId: customerIds[0],
     }, originalId === null, originalId);
     setDraft(null); setOriginalId(null); toast("Brand saved", "ok");
@@ -273,8 +278,20 @@ export function BrandsPage() {
       {draft && (
         <Modal title={originalId ? `Edit ${originalId}` : "New brand"} onClose={() => setDraft(null)} actions={[{ label: "Save", cls: "primary", onClick: save }]}>
           <div className="form-grid">
-            <Field label="Brand code"><TextInput value={draft.id} onChange={(e) => setDraft({ ...draft, id: e.target.value })} /></Field>
-            <Field label="Brand name"><TextInput value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field>
+            <Field label="Brand code" hint={originalId === null ? "Auto-generated from the name (3 letters)" : undefined}>
+              <TextInput value={draft.id} disabled={originalId === null} readOnly={originalId === null}
+                onChange={(e) => setDraft({ ...draft, id: e.target.value })} />
+            </Field>
+            <Field label="Brand name">
+              <TextInput value={draft.name}
+                onChange={(e) => {
+                  const name = e.target.value;
+                  setDraft({
+                    ...draft, name,
+                    id: originalId === null ? deriveBrandCode(name, db.brands.map((b) => b.id)) : draft.id,
+                  });
+                }} />
+            </Field>
             <Field label="Customers" hint="Select one or more — shared brands split orders across customer entities">
               <CustomerPicker value={draft.customerIds ?? []} customers={customers}
                 onChange={(customerIds) => setDraft({ ...draft, customerIds, customerId: customerIds[0] ?? "" })} />
