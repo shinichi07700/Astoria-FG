@@ -227,7 +227,7 @@ export function SettingsPage() {
               value={ocrHooks.lab} onChange={(e) => patchHook("lab", e.target.value)} />
           </Field>
           <Field label="Stability">
-            <TextInput type="url" placeholder="https://…/webhook/astoria/stab-ocr"
+            <TextInput type="url" placeholder="https://…/webhook/astoria/stability-ocr"
               value={ocrHooks.stab} onChange={(e) => patchHook("stab", e.target.value)} />
           </Field>
           <Field label="Machine setup">

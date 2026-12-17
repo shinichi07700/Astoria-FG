@@ -5,12 +5,32 @@ const file = new File(["%PDF"], "formula.pdf", { type: "application/pdf" });
 
 describe("ocr client", () => {
   it("returns the function payload", async () => {
-    const client = { functions: { invoke: vi.fn(async () => ({ data: { formulaCode: "FF01" }, error: null })) } };
-    await expect(importPdf(client, file)).resolves.toEqual({ formulaCode: "FF01" });
+    const payload = { ok: true, formulaCode: "FF01" };
+    const client = { functions: { invoke: vi.fn(async () => ({ data: payload, error: null })) } };
+    await expect(importPdf(client, file)).resolves.toEqual(payload);
     expect(client.functions.invoke).toHaveBeenCalledWith("formula-ocr", {
       body: expect.any(FormData),
       headers: { "x-ocr-kind": "formula" },
     });
+  });
+
+  it("surfaces an ok:false error returned with HTTP 200", async () => {
+    const client = {
+      functions: {
+        invoke: vi.fn(async () => ({
+          data: { ok: false, error: "OpenAI did not return valid JSON" },
+          error: null,
+        })),
+      },
+    };
+    await expect(importPdf(client, file)).rejects.toThrow("OpenAI did not return valid JSON");
+  });
+
+  it("rejects an unexpected body without ok:true", async () => {
+    const client = {
+      functions: { invoke: vi.fn(async () => ({ data: { message: "Workflow was started" }, error: null })) },
+    };
+    await expect(importPdf(client, file)).rejects.toThrow("OCR returned an unexpected response");
   });
 
   it("forwards the document kind as a request header", async () => {

@@ -37,6 +37,18 @@ export async function importPdf(
     ]);
     if (error) throw new Error(error.message);
     if (!data) throw new Error("OCR returned no data");
+    const first = Array.isArray(data) ? data[0] : data;
+    const envelope = first && typeof first === "object" && !Array.isArray(first)
+      ? first as { ok?: unknown; error?: unknown }
+      : null;
+    if (!envelope) throw new Error("OCR returned an unexpected response - check the webhook URL");
+    if (envelope.ok === false) {
+      const msg = typeof envelope.error === "string" ? envelope.error.trim() : "";
+      throw new Error(msg || "OCR workflow returned an error");
+    }
+    if (envelope.ok !== true) {
+      throw new Error("OCR returned an unexpected response - check the webhook URL and workflow response mode");
+    }
     return data;
   } finally {
     if (timer) clearTimeout(timer);

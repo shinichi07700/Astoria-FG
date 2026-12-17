@@ -91,7 +91,7 @@ catalogue by id or name, `phases` stay in execution order:
   "vacuum": "-0.6 bar during homogenizing", "note": "" }
 ```
 
-Suggested webhook paths: `/webhook/astoria/lab-ocr`, `/webhook/astoria/stab-ocr`,
+Suggested webhook paths: `/webhook/astoria/lab-ocr`, `/webhook/astoria/stability-ocr`,
 `/webhook/astoria/machine-ocr`. Until a slot is configured its Import PDF button stays
 hidden. Records save as **Draft**; the approval chain is a later phase.
 
