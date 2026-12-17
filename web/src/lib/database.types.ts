@@ -280,6 +280,7 @@ export type Database = {
       m_brand: {
         Row: {
           customer_id: string | null
+          customer_ids: NonNullable<Json>
           id: string
           name: string
           updated_at: string
@@ -287,12 +288,14 @@ export type Database = {
         ComputedFields: never
         Insert: {
           customer_id?: string | null
+          customer_ids?: NonNullable<Json>
           id: string
           name?: string
           updated_at?: string
         }
         Update: {
           customer_id?: string | null
+          customer_ids?: NonNullable<Json>
           id?: string
           name?: string
           updated_at?: string

@@ -7,6 +7,7 @@ import {
 } from "../../ui/primitives";
 import { MATERIAL_TABS, ORIGIN_OPTIONS, categoryFor, categoryOptionsFor, defaultCategoryForTab, materialCategoryLabel, materialTabFor, originForCategory, type MaterialOrigin, type MaterialTabId } from "../../lib/categories";
 import { joinSalesNames, nextSalesCode, salesDisplay, sortSalesIds } from "../../lib/salesOptions";
+import { brandCustomerIds, brandsForCustomer } from "../../lib/brandOptions";
 import { nextCustomerCode, nextSupplierCode, partyError } from "./validate";
 
 function actionButtons(can: boolean, onEdit: () => void, onDelete: () => void) {
@@ -34,13 +35,21 @@ export function CustomersPage() {
   const sorted = db.customers.slice().sort((a, b) => a.id.localeCompare(b.id));
   const salesReps = db.salesReps.slice().sort((a, b) => a.id.localeCompare(b.id));
   const needle = q.trim().toLowerCase();
+  const customerBrands = (id: string) => brandsForCustomer(db.brands, id);
   const filtered = sorted.filter((c) => !needle || [
     c.id, c.name, c.address, c.pic, c.contact, c.email, salesDisplay(c, salesReps), c.terms,
+    customerBrands(c.id).map((b) => `${b.id} ${b.name}`).join(" "),
   ].join(" ").toLowerCase().includes(needle));
 
   const cols: Col<Customer>[] = [
     { label: "Code", render: (c) => c.id },
     { label: "Customer", render: (c) => c.name },
+    { label: "Brands", render: (c) => {
+      const owned = customerBrands(c.id);
+      return owned.length
+        ? <span style={{ display: "inline-flex", gap: 4, flexWrap: "wrap" }}>{owned.map((b) => <Tag key={b.id}>{b.id}</Tag>)}</span>
+        : <span className="hint">—</span>;
+    } },
     { label: "PIC", render: (c) => c.pic },
     { label: "Contact", render: (c) => c.contact },
     { label: "Email", render: (c) => c.email || "-" },
@@ -74,7 +83,7 @@ export function CustomersPage() {
       <PageHead title="Master Customer" sub={`${db.customers.length} customers`}
         actions={can ? <Btn variant="primary" onClick={() => { setDraft(emptyCustomer(nextCustomerCode(db.customers.map((c) => c.id)))); setOriginalId(null); }}>New customer</Btn> : undefined} />
       <Card title="Customers"
-        actions={<TextInput placeholder="Search code, name, PIC, email or sales…" value={q} onChange={(e) => setQ(e.target.value)} />} tight>
+        actions={<TextInput placeholder="Search code, name, PIC, email, sales or brand…" value={q} onChange={(e) => setQ(e.target.value)} />} tight>
         <DataTable cols={cols} rows={filtered} getKey={(c) => c.id} emptyText="No customers match." />
       </Card>
       {draft && (
@@ -211,7 +220,7 @@ export function SalesPage() {
 }
 
 /* ---------- brands ---------- */
-const emptyBrand = (): Brand => ({ id: "", name: "", customerId: "" });
+const emptyBrand = (): Brand => ({ id: "", name: "", customerId: "", customerIds: [] });
 
 export function BrandsPage() {
   const db = useDb();
@@ -223,15 +232,20 @@ export function BrandsPage() {
   const [draft, setDraft] = useState<Brand | null>(null);
   const [originalId, setOriginalId] = useState<string | null>(null);
   const sorted = db.brands.slice().sort((a, b) => a.id.localeCompare(b.id));
+  const customers = db.customers.slice().sort((a, b) => a.id.localeCompare(b.id));
   const custName = (id: string) => db.customers.find((c) => c.id === id)?.name ?? id;
 
   const cols: Col<Brand>[] = [
     { label: "Code", render: (b) => b.id },
     { label: "Brand", render: (b) => b.name },
-    { label: "Customer", render: (b) => custName(b.customerId) },
+    { label: "Customers", render: (b) => brandCustomerIds(b).map(custName).join("; ") || "—" },
     {
       label: "Actions",
-      render: (b) => actionButtons(can, () => { setDraft({ ...b }); setOriginalId(b.id); }, () =>
+      render: (b) => actionButtons(can, () => {
+        const customerIds = brandCustomerIds(b);
+        setDraft({ ...b, customerIds, customerId: customerIds[0] ?? "" });
+        setOriginalId(b.id);
+      }, () =>
         confirm(`Delete brand ${b.id}?`, () => { store.deleteMaster("brand", b.id); toast("Brand deleted", "ok"); }, "Yes, delete")),
     },
   ];
@@ -240,8 +254,12 @@ export function BrandsPage() {
     if (!draft) return;
     const err = partyError(draft, db.brands, originalId === null);
     if (err) return toast(err, "err");
-    if (!draft.customerId) return toast("Customer is required", "err");
-    store.saveMaster("brand", { ...draft, id: draft.id.trim(), name: draft.name.trim() }, originalId === null, originalId);
+    const customerIds = [...new Set(draft.customerIds ?? [])].filter(Boolean).sort((a, b) => a.localeCompare(b));
+    if (!customerIds.length) return toast("Select at least one customer", "err");
+    store.saveMaster("brand", {
+      ...draft, id: draft.id.trim(), name: draft.name.trim(),
+      customerIds, customerId: customerIds[0],
+    }, originalId === null, originalId);
     setDraft(null); setOriginalId(null); toast("Brand saved", "ok");
   }
 
@@ -257,12 +275,43 @@ export function BrandsPage() {
           <div className="form-grid">
             <Field label="Brand code"><TextInput value={draft.id} onChange={(e) => setDraft({ ...draft, id: e.target.value })} /></Field>
             <Field label="Brand name"><TextInput value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field>
-            <Field label="Customer">
-              <Select value={draft.customerId} onChange={(v) => setDraft({ ...draft, customerId: v })}
-                options={[["", "— select customer —"], ...db.customers.map((c) => [c.id, `${c.id} — ${c.name}`] as [string, string])]} />
+            <Field label="Customers" hint="Select one or more — shared brands split orders across customer entities">
+              <CustomerPicker value={draft.customerIds ?? []} customers={customers}
+                onChange={(customerIds) => setDraft({ ...draft, customerIds, customerId: customerIds[0] ?? "" })} />
             </Field>
           </div>
         </Modal>
+      )}
+    </>
+  );
+}
+
+function CustomerPicker(props: { value: string[]; customers: Customer[]; onChange(ids: string[]): void }) {
+  const [open, setOpen] = useState(false);
+  const selected = props.value;
+  const byId = new Map(props.customers.map((c) => [c.id, c]));
+  const toggle = (id: string) => {
+    const next = selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id];
+    props.onChange(next.sort((a, b) => a.localeCompare(b)));
+  };
+  return (
+    <>
+      <button type="button" className="input"
+        style={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center", textAlign: "left", cursor: "pointer", minHeight: 34 }}
+        onClick={() => setOpen((o) => !o)}>
+        {selected.length === 0
+          ? <span className="hint">— select customers —</span>
+          : selected.map((id) => <Tag key={id}>{byId.get(id)?.name || id}</Tag>)}
+      </button>
+      {open && (
+        <div style={{ border: "1px solid var(--line-strong)", borderRadius: 8, padding: 6, maxHeight: 190, overflowY: "auto", display: "flex", flexDirection: "column", gap: 2, background: "var(--card)" }}>
+          {props.customers.map((c) => (
+            <label key={c.id} className="check-row" style={{ marginBottom: 0, padding: "2px 4px" }}>
+              <input type="checkbox" checked={selected.includes(c.id)} onChange={() => toggle(c.id)} />
+              <span>{c.id} — {c.name}</span>
+            </label>
+          ))}
+        </div>
       )}
     </>
   );

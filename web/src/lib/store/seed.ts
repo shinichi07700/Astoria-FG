@@ -121,7 +121,7 @@ export function seed(): Db {
       seenBrand[f.brandId] = true;
       const nm = BRAND_NAME[f.brandId] ?? f.brandId;
       customers.push({ id: cid, name: nm, address: "", pic: "", contact: "", email: "", sales: "", salesIds: [], terms: "Net 30" });
-      brands.push({ id: f.brandId, name: nm, customerId: cid });
+      brands.push({ id: f.brandId, name: nm, customerId: cid, customerIds: [cid] });
     }
     if (!seenFormula[f.ffs]) {
       seenFormula[f.ffs] = true;

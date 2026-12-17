@@ -11,6 +11,7 @@ import {
 } from "../../ui/primitives";
 import { deriveSku, overflowMessage } from "./derive";
 import { saveNewFg } from "./fgCloud";
+import { brandCustomerIds } from "../../lib/brandOptions";
 
 const CHIPS = ["ALL", "Aktif", "Pending BPOM", "Non Aktif", "DISCONTINUE"] as const;
 type ChipFilter = typeof CHIPS[number];
@@ -128,13 +129,14 @@ export function FgEditor({ row, isNew, onClose }: { row: Fg; isNew: boolean; onC
   const rights = rbac.fgRights();
 
   const brand = db.brands.find((b) => b.id === draft.brandId);
+  const brandCustomers = brand ? brandCustomerIds(brand) : [];
   const formula = db.formulas.find((f) => f.id === draft.formulaId);
   const pack = db.packagings.find((p) => p.id === draft.packagingId);
   const formulaOpts: [string, string][] = db.formulas
-    .filter((f) => !brand || !f.customerId || f.customerId === brand.customerId)
+    .filter((f) => !brand || !f.customerId || brandCustomers.includes(f.customerId))
     .map((f) => [f.id, `${f.id} — ${f.productName || f.kategori}${f.dosageForm ? ` (${f.dosageForm})` : ""}`]);
   const packOpts: [string, string][] = db.packagings
-    .filter((p) => !brand || !p.customerId || p.customerId === brand.customerId)
+    .filter((p) => !brand || !p.customerId || brandCustomers.includes(p.customerId))
     .map((p) => [p.id, `${p.id} — ${p.productName || "packaging"} · ${p.volumeMl} mL rev ${p.revisi}`]);
   const derived = draft.brandId && draft.formulaId && draft.packagingId
     ? deriveSku(db, draft)

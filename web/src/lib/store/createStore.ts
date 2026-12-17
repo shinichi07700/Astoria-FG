@@ -14,6 +14,7 @@ import {
   type WorkOrderPack,
 } from "./types";
 import { DEFAULT_SALES_REPS, parseSalesNames } from "../salesOptions";
+import { brandCustomerIds } from "../brandOptions";
 
 export const STORE_KEY = "astoria_fg_suite_v1";
 
@@ -228,7 +229,10 @@ export function normalizeDb(raw: Partial<Db> | null | undefined): Db {
     })),
     customers,
     salesReps,
-    brands: base.brands ?? [],
+    brands: ((base.brands ?? []) as Brand[]).map((b) => {
+      const customerIds = brandCustomerIds(b);
+      return { ...b, customerIds, customerId: customerIds[0] ?? "" };
+    }),
     suppliers: base.suppliers ?? [],
     formulas: base.formulas ?? [],
     formulaLab: base.formulaLab ?? [],

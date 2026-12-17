@@ -485,8 +485,12 @@ export const TABLES: StoreTable[] = [
     toRow: (r) => ({ id: r.id, name: str(r.name), address: str(r.address), pic: str(r.pic), contact: str(r.contact), terms: str(r.terms), category: str(r.category) }),
     fromRow: (r) => ({ id: r.id, name: r.name, address: r.address, pic: r.pic, contact: r.contact, terms: r.terms, category: str(r.category) }) },
   { name: "m_brand", pk: "id", key: "id", store: "brands",
-    toRow: (r) => ({ id: r.id, name: str(r.name), customer_id: nullable(r.customerId) }),
-    fromRow: (r) => ({ id: r.id, name: str(r.name), customerId: str(r.customer_id) }) },
+    toRow: (r) => ({ id: r.id, name: str(r.name), customer_id: nullable(r.customerId), customer_ids: arr(r.customerIds) }),
+    fromRow: (r) => {
+      const customerIds = arr<string>(r.customer_ids).map(String).filter(Boolean);
+      const primary = str(r.customer_id) || customerIds[0] || "";
+      return { id: r.id, name: str(r.name), customerId: primary, customerIds: customerIds.length ? customerIds : (primary ? [primary] : []) };
+    } },
   { name: "fg_master", pk: "id", key: "id", store: "fgs", toRow: (r) => fgRow(r), fromRow: fgFrom },
   { name: "materials", pk: "code", key: "code", store: "materials", toRow: (r) => matRow(r), fromRow: matFrom },
   { name: "m_sales", pk: "id", key: "id", store: "salesReps",

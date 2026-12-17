@@ -29,6 +29,21 @@ describe("sync tables", () => {
     expect(t.fromRow({ id: "CUST-002", name: "Lama" })).toMatchObject({ email: "", sales: "", salesIds: [] });
   });
 
+  it("round-trips brand customers as customer_ids with legacy customer_id fallback", () => {
+    const t = TABLES.find((x) => x.name === "m_brand")!;
+    const row = t.toRow({ id: "ELV", name: "Elvicto", customerId: "CUST-003", customerIds: ["CUST-003", "CUST-024"] });
+    expect(row).toMatchObject({ id: "ELV", name: "Elvicto", customer_id: "CUST-003", customer_ids: ["CUST-003", "CUST-024"] });
+    expect(t.fromRow(row)).toMatchObject({ customerId: "CUST-003", customerIds: ["CUST-003", "CUST-024"] });
+    expect(t.fromRow({ id: "MSL", name: "Marieskinlian", customer_id: "CUST-014" }))
+      .toMatchObject({ customerId: "CUST-014", customerIds: ["CUST-014"] });
+    expect(t.fromRow({ id: "NEW", name: "Baru" })).toMatchObject({ customerId: "", customerIds: [] });
+  });
+
+  it("normalizes legacy brands without customerIds into the array shape", () => {
+    const db = normalizeDb({ ...seed(), brands: [{ id: "MSL", name: "Marieskinlian", customerId: "CUST-MSL" } as never] });
+    expect(db.brands[0]).toMatchObject({ id: "MSL", customerId: "CUST-MSL", customerIds: ["CUST-MSL"] });
+  });
+
   it("round-trips sales reps through snake_case", () => {
     const t = TABLES.find((x) => x.name === "m_sales")!;
     const row = t.toRow({ id: "SLS-001", name: "Mora", active: true });

@@ -7,6 +7,7 @@ import {
   useConfirm, useToast, type Col,
 } from "../../ui/primitives";
 import { printBom } from "./print";
+import { brandCustomerIds } from "../../lib/brandOptions";
 
 function emptyItem(): BomItem {
   return {
@@ -81,7 +82,7 @@ export function BomEditor({ row, isNew, onClose }: { row: Bom; isNew: boolean; o
   function pickFg(fgId: string) {
     const fg: Fg | undefined = db.fgs.find((f) => f.id === fgId);
     const brand = db.brands.find((b) => b.id === fg?.brandId);
-    const customer = db.customers.find((c) => c.id === brand?.customerId);
+    const customer = db.customers.find((c) => brand && brandCustomerIds(brand).includes(c.id));
     setDraft({
       ...draft, fgId,
       customer: customer?.name ?? draft.customer,

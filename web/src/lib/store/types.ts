@@ -66,7 +66,7 @@ export interface Material {
 
 export interface Customer { id: string; name: string; address: string; pic: string; contact: string; email: string; sales: string; salesIds: string[]; terms: string }
 export interface SalesRep { id: string; name: string; active: boolean }
-export interface Brand { id: string; name: string; customerId: string }
+export interface Brand { id: string; name: string; customerId: string; customerIds: string[] }
 export interface Supplier { id: string; name: string; address: string; pic: string; contact: string; terms: string; category: string }
 
 export interface FormulaLine { materialCode: string; pct: number; note: string }

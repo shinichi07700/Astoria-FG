@@ -193,3 +193,21 @@ test("non-editor roles see master pages read-only", async ({ page }) => {
   await page.goto("/fg");
   await expect(page.getByRole("button", { name: "New F/G" })).toHaveCount(0);
 });
+
+test("brand editor links one brand to several customers and both customers list it", async ({ page }) => {
+  await mockCloud(page);
+  await page.goto("/brands");
+  const row = page.locator(".tbl tbody tr", { hasText: "MSL" });
+  await expect(row).toContainText("Marieskinlian");
+  await row.getByRole("button", { name: "Edit" }).click();
+  await page.locator(".modal-body button.input").click();
+  await page.locator(".modal-body label.check-row", { hasText: "CUST-LVR" }).locator("input").check();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator("#toast-root")).toContainText("Brand saved");
+  await expect(page.locator(".tbl tbody tr", { hasText: "MSL" })).toContainText("LOVRA");
+
+  await page.goto("/customers");
+  await expect(page.locator(".tbl thead")).toContainText("Brands");
+  await expect(page.locator(".tbl tbody tr", { hasText: "CUST-LVR" })).toContainText("MSL");
+  await expect(page.locator(".tbl tbody tr", { hasText: "CUST-MSL" })).toContainText("MSL");
+});
