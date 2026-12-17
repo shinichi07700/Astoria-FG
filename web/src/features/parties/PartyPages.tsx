@@ -8,7 +8,7 @@ import {
 import { MATERIAL_TABS, ORIGIN_OPTIONS, categoryFor, categoryOptionsFor, defaultCategoryForTab, materialCategoryLabel, materialTabFor, originForCategory, type MaterialOrigin, type MaterialTabId } from "../../lib/categories";
 import { joinSalesNames, nextSalesCode, salesDisplay, sortSalesIds } from "../../lib/salesOptions";
 import { brandCustomerIds, brandsForCustomer } from "../../lib/brandOptions";
-import { deriveBrandCode } from "../../lib/brandCode";
+import { deriveBrandCode, reviewBrandCode } from "../../lib/brandCode";
 import { nextCustomerCode, nextSupplierCode, partyError } from "./validate";
 
 function actionButtons(can: boolean, onEdit: () => void, onDelete: () => void) {
@@ -297,6 +297,24 @@ export function BrandsPage() {
                 onChange={(customerIds) => setDraft({ ...draft, customerIds, customerId: customerIds[0] ?? "" })} />
             </Field>
           </div>
+          {draft.id.length === 3 && (() => {
+            const review = reviewBrandCode(draft.id);
+            const tone = review.tone === "good" ? { color: "#067647", bg: "#ecfdf3" }
+              : review.tone === "ok" ? { color: "#b54708", bg: "#fffaeb" }
+              : { color: "#b42318", bg: "#fef3f2" };
+            return (
+              <div className="card" style={{ marginTop: 12, background: "#fbf7f2" }}>
+                <div className="card-body">
+                  <div><b>Brand code preview</b></div>
+                  <div style={{ fontSize: 20, letterSpacing: 1, margin: "6px 0" }}>{draft.id}</div>
+                  <div style={{ display: "inline-block", padding: "2px 8px", borderRadius: 999, fontWeight: 600, color: tone.color, background: tone.bg }}>
+                    {review.label}
+                  </div>
+                  <div className="hint" style={{ marginTop: 4 }}>{review.note}</div>
+                </div>
+              </div>
+            );
+          })()}
         </Modal>
       )}
     </>
