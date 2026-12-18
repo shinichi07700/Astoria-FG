@@ -221,6 +221,7 @@ test("new brand locks the code field and derives three letters from the name", a
   await expect(code).toHaveValue("");
   await page.getByLabel("Brand name", { exact: true }).fill("Glow Lab");
   await expect(code).toHaveValue("GLW");
+  await expect(page.locator(".modal-body")).toContainText('How it was generated: First letter "G" plus consonants "L", "W"');
   await expect(page.locator(".modal-body")).toContainText("Hard to pronounce");
   await page.locator(".modal-body button.input").click();
   await page.locator(".modal-body label.check-row", { hasText: "CUST-MSL" }).locator("input").check();

@@ -8,7 +8,7 @@ import {
 import { MATERIAL_TABS, ORIGIN_OPTIONS, categoryFor, categoryOptionsFor, defaultCategoryForTab, materialCategoryLabel, materialTabFor, originForCategory, type MaterialOrigin, type MaterialTabId } from "../../lib/categories";
 import { joinSalesNames, nextSalesCode, salesDisplay, sortSalesIds } from "../../lib/salesOptions";
 import { brandCustomerIds, brandsForCustomer } from "../../lib/brandOptions";
-import { deriveBrandCode, reviewBrandCode } from "../../lib/brandCode";
+import { deriveBrandCode, explainBrandCode, reviewBrandCode } from "../../lib/brandCode";
 import { nextCustomerCode, nextSupplierCode, partyError } from "./validate";
 
 function actionButtons(can: boolean, onEdit: () => void, onDelete: () => void) {
@@ -299,6 +299,7 @@ export function BrandsPage() {
           </div>
           {draft.id.length === 3 && (() => {
             const review = reviewBrandCode(draft.id);
+            const origin = originalId === null ? explainBrandCode(draft.name, db.brands.map((b) => b.id)) : null;
             const tone = review.tone === "good" ? { color: "#067647", bg: "#ecfdf3" }
               : review.tone === "ok" ? { color: "#b54708", bg: "#fffaeb" }
               : { color: "#b42318", bg: "#fef3f2" };
@@ -307,6 +308,16 @@ export function BrandsPage() {
                 <div className="card-body">
                   <div><b>Brand code preview</b></div>
                   <div style={{ fontSize: 20, letterSpacing: 1, margin: "6px 0" }}>{draft.id}</div>
+                  {origin?.detail && (
+                    <div style={{ fontSize: 13, marginBottom: 6 }}>
+                      <span className="hint">How it was generated: </span>{origin.detail}
+                    </div>
+                  )}
+                  {origin && origin.skipped.length > 0 && (
+                    <div className="hint" style={{ marginBottom: 6 }}>
+                      Skipped because already in use: {origin.skipped.map((s) => s.code).join(", ")}
+                    </div>
+                  )}
                   <div style={{ display: "inline-block", padding: "2px 8px", borderRadius: 999, fontWeight: 600, color: tone.color, background: tone.bg }}>
                     {review.label}
                   </div>

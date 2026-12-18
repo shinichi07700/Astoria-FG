@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deriveBrandCode, reviewBrandCode } from "../../src/lib/brandCode";
+import { deriveBrandCode, explainBrandCode, reviewBrandCode } from "../../src/lib/brandCode";
 
 describe("deriveBrandCode", () => {
   it("builds consonant-style 3-letter codes from brand names", () => {
@@ -34,6 +34,28 @@ describe("deriveBrandCode", () => {
   it("returns an empty code when the name has no letters", () => {
     expect(deriveBrandCode("")).toBe("");
     expect(deriveBrandCode("  123  ")).toBe("");
+  });
+});
+
+describe("explainBrandCode", () => {
+  it("describes the consonant skeleton and skipped collisions", () => {
+    expect(explainBrandCode("Glow Lab")).toEqual({
+      code: "GLW",
+      detail: 'First letter "G" plus consonants "L", "W" (vowels skipped unless needed)',
+      skipped: [],
+    });
+    const next = explainBrandCode("Glow Lab", ["GLW"]);
+    expect(next.code).toBe("GLO");
+    expect(next.detail).toContain("First three letters of the name");
+    expect(next.skipped.map((s) => s.code)).toEqual(["GLW"]);
+  });
+
+  it("describe word initials and fallback variants", () => {
+    expect(explainBrandCode("True To Skin").detail).toBe('First letter of each word: "TRUE", "TO", "SKIN"');
+    const fallback = explainBrandCode("Cv X", ["CVX"]);
+    expect(fallback.code).toBe("CVA");
+    expect(fallback.detail).toContain('changed the last letter of "CVX"');
+    expect(fallback.detail).toContain('to "A"');
   });
 });
 
