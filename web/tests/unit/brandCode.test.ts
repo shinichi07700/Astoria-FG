@@ -2,26 +2,25 @@ import { describe, expect, it } from "vitest";
 import { deriveBrandCode, reviewBrandCode } from "../../src/lib/brandCode";
 
 describe("deriveBrandCode", () => {
-  it("prefers readable, pronounceable codes from the brand name", () => {
+  it("builds consonant-style 3-letter codes from brand names", () => {
     expect(deriveBrandCode("Aybeautyskin")).toBe("AYB");
-    expect(deriveBrandCode("BBYU Beloved By You")).toBe("BBE");
-    expect(deriveBrandCode("Berl")).toBe("BER");
-    expect(deriveBrandCode("dr. Rifkana Beautycare")).toBe("DRI");
-    expect(deriveBrandCode("Lovra")).toBe("LOV");
-    expect(deriveBrandCode("Setia Beauty")).toBe("SET");
-    expect(deriveBrandCode("True To Skin")).toBe("TRU");
-    expect(deriveBrandCode("Glow Lab")).toBe("GLO");
+    expect(deriveBrandCode("BBYU Beloved By You")).toBe("BBY");
+    expect(deriveBrandCode("Berl")).toBe("BRL");
+    expect(deriveBrandCode("dr. Rifkana Beautycare")).toBe("DRB");
+    expect(deriveBrandCode("Lovra")).toBe("LVR");
+    expect(deriveBrandCode("Setia Beauty")).toBe("STB");
+    expect(deriveBrandCode("True To Skin")).toBe("TTS");
+    expect(deriveBrandCode("Glow Lab")).toBe("GLW");
     expect(deriveBrandCode("MAD")).toBe("MAD");
     expect(deriveBrandCode("WSC")).toBe("WSC");
-    expect(deriveBrandCode("Café Beauté")).toBe("CAF");
+    expect(deriveBrandCode("Café Beauté")).toBe("CFB");
   });
 
   it("skips codes already in use and stays three uppercase letters", () => {
     const first = deriveBrandCode("Glow Lab");
-    expect(first).toBe("GLO");
+    expect(first).toBe("GLW");
     const next = deriveBrandCode("Glow Lab", [first]);
-    expect(next).not.toBe(first);
-    expect(next).toMatch(/^[A-Z]{3}$/);
+    expect(next).toBe("GLO");
     const third = deriveBrandCode("Glow Lab", [first, next]);
     expect(third).not.toBe(first);
     expect(third).not.toBe(next);
@@ -46,7 +45,7 @@ describe("reviewBrandCode", () => {
 
   it("rates Y codes as readable and consonant-only codes as hard to pronounce", () => {
     expect(reviewBrandCode("BBY")).toMatchObject({ tone: "ok", label: "Readable" });
-    expect(reviewBrandCode("DRB")).toMatchObject({ tone: "weak", label: "Hard to pronounce" });
+    expect(reviewBrandCode("GLW")).toMatchObject({ tone: "weak", label: "Hard to pronounce" });
   });
 
   it("flags incomplete codes", () => {
