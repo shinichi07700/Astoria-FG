@@ -77,6 +77,61 @@ test("marketing raises and confirms a sales order", async ({ page }) => {
   await createConfirmedOrder(page);
 });
 
+test("marketing registers a multi-line customer PO and opens split SOs", async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  await mockCloud(page, "Marketing");
+  await page.goto("/customer-po");
+  await page.getByRole("button", { name: "+ Register Customer PO" }).click();
+  await page.locator(".modal-body .combo input").first().click();
+  await page.locator(".combo.open .combo-opt", { hasText: "Marieskinlian" }).first().click();
+  await page.getByLabel("Customer PO No").fill("PO-MSL-0042");
+  await page.getByLabel("PO Date").fill("2026-12-19");
+  const first = page.locator(".customer-po-line").first();
+  await first.locator(".combo input").click();
+  await page.locator(".combo.open .combo-opt", { hasText: "Marieskinlian Glowing Skin Toner 100 ml" }).first().click();
+  await first.getByLabel("PO Qty (pcs)").fill("10000");
+  await first.getByLabel("Requested Delivery Date").fill("2027-02-15");
+  await page.getByRole("button", { name: "+ Add line" }).click();
+  const second = page.locator(".customer-po-line").nth(1);
+  await second.locator(".combo input").click();
+  await page.locator(".combo.open .combo-opt", { hasText: "Marieskinlian" }).last().click();
+  await second.getByLabel("PO Qty (pcs)").fill("5000");
+  await second.getByLabel("Requested Delivery Date").fill("2027-03-01");
+  await page.getByRole("button", { name: "Save Customer PO", exact: true }).click();
+  await expect(page.locator(".tbl tbody")).toContainText("PO-MSL-0042");
+  await page.getByRole("button", { name: "View", exact: true }).first().click();
+  const ln = page.locator(".customer-po-detail .tbl tbody tr").first();
+  await expect(ln).toContainText("10000");
+  await ln.getByRole("button", { name: "Open SO", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: /^Customer/ })).toBeDisabled();
+  await page.getByLabel("Order Qty (pcs)").fill("6000");
+  await page.getByRole("button", { name: "Save Sales Order" }).click();
+  await expect(ln).toContainText("Partial");
+  await expect(ln).toContainText("4000");
+  await ln.getByRole("button", { name: "Open SO", exact: true }).click();
+  await page.getByLabel("Order Qty (pcs)").fill("4001");
+  await page.getByRole("button", { name: "Save Sales Order" }).click();
+  await expect(page.locator("#toast-root")).toContainText("exceeds the PO line open qty 4000");
+  await page.getByLabel("Order Qty (pcs)").fill("4000");
+  await page.getByRole("button", { name: "Save Sales Order" }).click();
+  await expect(ln).toContainText("Fully opened");
+  await expect(ln.getByRole("button", { name: "Open SO", exact: true })).toBeDisabled();
+  await page.locator(".modal-x").click();
+  await page.getByRole("button", { name: "Sales Order", exact: true }).click();
+  await expect(page.locator(".tbl tbody tr", { hasText: "PO-MSL-0042" })).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "+ New Sales Order" })).toBeVisible();
+  expect(pageErrors).toEqual([]);
+});
+
+test("warehouse sees customer POs read-only", async ({ page }) => {
+  await mockCloud(page, "Warehouse");
+  await page.goto("/customer-po");
+  await expect(page.getByRole("heading", { name: "Customer PO", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "+ Register Customer PO" })).toHaveCount(0);
+  await expect(page.getByText(/Read-only for Warehouse/)).toBeVisible();
+});
+
 test("ppic nets a confirmed order and saves PR, call-off and campaign", async ({ page }) => {
   const state = await mockCloud(page, "Marketing");
   await createConfirmedOrder(page);

@@ -177,7 +177,7 @@ function soRow(s: Row): Row {
     id: s.id, no_so: str(s.noSo), customer_id: nullable(s.customerId), fg_id: nullable(s.fgId),
     kode_barang: str(s.kodeBarang), netto_per_unit: num(s.nettoPerUnit), order_qty: num(s.orderQty),
     delivery_date: nullable(s.deliveryDate), status: str(s.status) || "Draft",
-    note: str(s.note), created_by: str(s.createdBy),
+    note: str(s.note), created_by: str(s.createdBy), po_line_id: nullable(s.poLineId),
   };
 }
 function soFrom(r: Row): Row {
@@ -185,7 +185,31 @@ function soFrom(r: Row): Row {
     id: r.id, noSo: str(r.no_so), customerId: str(r.customer_id), fgId: str(r.fg_id),
     kodeBarang: str(r.kode_barang), nettoPerUnit: num(r.netto_per_unit), orderQty: num(r.order_qty),
     deliveryDate: str(r.delivery_date), status: str(r.status) || "Draft",
-    note: str(r.note), createdBy: str(r.created_by),
+    note: str(r.note), createdBy: str(r.created_by), poLineId: str(r.po_line_id),
+  };
+}
+function cpoRow(p: Row): Row {
+  return {
+    id: p.id, po_no: str(p.poNo), customer_id: nullable(p.customerId), po_date: nullable(p.poDate),
+    status: str(p.status) || "Open", note: str(p.note), created_by: str(p.createdBy),
+  };
+}
+function cpoFrom(r: Row): Row {
+  return {
+    id: r.id, poNo: str(r.po_no), customerId: str(r.customer_id), poDate: str(r.po_date),
+    status: str(r.status) || "Open", note: str(r.note), createdBy: str(r.created_by),
+  };
+}
+function cplRow(l: Row): Row {
+  return {
+    id: l.id, po_id: nullable(l.poId), line_no: num(l.lineNo), fg_id: nullable(l.fgId),
+    kode_barang: str(l.kodeBarang), qty: num(l.qty), delivery_date: nullable(l.deliveryDate), note: str(l.note),
+  };
+}
+function cplFrom(r: Row): Row {
+  return {
+    id: r.id, poId: str(r.po_id), lineNo: num(r.line_no), fgId: str(r.fg_id),
+    kodeBarang: str(r.kode_barang), qty: num(r.qty), deliveryDate: str(r.delivery_date), note: str(r.note),
   };
 }
 function prRow(p: Row): Row {
@@ -525,6 +549,8 @@ export const TABLES: StoreTable[] = [
           })) as never;
       });
     } },
+  { name: "t_customer_po", pk: "id", key: "id", store: "customerPos", toRow: (r) => cpoRow(r), fromRow: cpoFrom },
+  { name: "t_customer_po_line", pk: "id", key: "id", store: "customerPoLines", toRow: (r) => cplRow(r), fromRow: cplFrom },
   { name: "t_sales_order", pk: "id", key: "id", store: "salesOrders", toRow: (r) => soRow(r), fromRow: soFrom },
   { name: "t_purchase_req", pk: "id", key: "id", store: "purchaseReqs", toRow: (r) => prRow(r), fromRow: prFrom },
   { name: "t_calloff", pk: "id", key: "id", store: "calloffs", toRow: (r) => coRow(r), fromRow: coFrom },

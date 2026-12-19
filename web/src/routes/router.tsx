@@ -19,6 +19,7 @@ import { MaterialsPage } from "../features/materials/MaterialsPage";
 import { FormulasPage } from "../features/formulas/FormulasPage";
 import { PackagingsPage } from "../features/packagings/PackagingsPage";
 import { SalesOrderPage } from "../features/so/SalesOrderPage";
+import { CustomerPoPage } from "../features/so/CustomerPoPage";
 import { NettingPage } from "../features/ppic/NettingPage";
 import { SimulationPage } from "../features/sim/SimulationPage";
 import { RequestsPage } from "../features/sim/RequestsPage";
@@ -83,6 +84,7 @@ const PAGES: Partial<Record<NavId, () => ReactElement | null>> = {
   formulas: FormulasPage,
   packagings: PackagingsPage,
   bom: BomPage,
+  "customer-po": CustomerPoPage,
   so: SalesOrderPage,
   ppic: NettingPage,
   purchasing: PurchasingPage,

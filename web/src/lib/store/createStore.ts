@@ -5,7 +5,8 @@ import { exportCrosswalkCSV, exportMasterCSV } from "./csv";
 import {
   SEQ_KEYS,
   type AuditEntry, type BackflushLine, type Bom, type Brand, type BtipTransfer, type Calloff,
-  type ClearanceCheck, type ClearanceType, type Customer, type Db, type DeliveryLine, type DeliveryOrder,
+  type ClearanceCheck, type ClearanceType, type Customer, type CustomerPo, type CustomerPoLine, type Db,
+  type DeliveryLine, type DeliveryOrder,
   type Fg, type FgReceipt, type FgTxn,
   type Formula, type FormulaLab, type FormulaMachine, type FormulaStab,
   type InventoryLot, type InventoryTxn, type IpcCheck, type IpcRecord, type IpcType, type LineClearance, type Material,
@@ -241,6 +242,8 @@ export function normalizeDb(raw: Partial<Db> | null | undefined): Db {
     packagings: base.packagings ?? [],
     mixers: base.mixers ?? [],
     boms: (base.boms ?? []) as Bom[],
+    customerPos: base.customerPos ?? [],
+    customerPoLines: base.customerPoLines ?? [],
     salesOrders: base.salesOrders ?? [],
     purchaseReqs: base.purchaseReqs ?? [],
     calloffs: base.calloffs ?? [],
@@ -578,6 +581,8 @@ export function createStore(opts: {
     return db.salesOrders.find((x) => String(x.id) === String(id)) ?? null;
   }
   function saveSalesOrder(rec: SalesOrder, isNew: boolean, oldId?: string | null): SalesOrder {
+    const poError = checkSoAgainstPo(rec);
+    if (poError) throw new Error(poError);
     replaceRow(db.salesOrders, "id", oldId || rec.id, rec, false);
     const fg = fgById(rec.fgId);
     audit(isNew ? "CREATE" : "UPDATE", "Sales Order",
@@ -609,6 +614,125 @@ export function createStore(opts: {
     if (so) audit("DELETE", "Sales Order", so.noSo);
     sync?.mark("t_sales_order", id, "delete");
     save();
+  }
+  function customerPoById(id: string): CustomerPo | null {
+    return db.customerPos.find((x) => String(x.id) === String(id)) ?? null;
+  }
+  function customerPoLinesFor(poId: string): CustomerPoLine[] {
+    return db.customerPoLines
+      .filter((l) => String(l.poId) === String(poId))
+      .sort((a, b) => a.lineNo - b.lineNo);
+  }
+  function sosForPoLine(lineId: string): SalesOrder[] {
+    return db.salesOrders.filter((s) => !!lineId && String(s.poLineId || "") === String(lineId));
+  }
+  function poLineOpenedQty(lineId: string, exceptSoId?: string): number {
+    return Engine.round4(sosForPoLine(lineId)
+      .filter((s) => !exceptSoId || String(s.id) !== String(exceptSoId))
+      .reduce((a, s) => a + (Number(s.orderQty) || 0), 0));
+  }
+  function poLineOpenQty(lineId: string, exceptSoId?: string): number {
+    const ln = db.customerPoLines.find((l) => String(l.id) === String(lineId));
+    if (!ln) return 0;
+    return Math.max(0, Engine.round4((Number(ln.qty) || 0) - poLineOpenedQty(lineId, exceptSoId)));
+  }
+  function poLineProgress(lineId: string): "Not opened" | "Partial" | "Fully opened" {
+    if (poLineOpenedQty(lineId) <= 0) return "Not opened";
+    return poLineOpenQty(lineId) > 0 ? "Partial" : "Fully opened";
+  }
+  function poHasSos(poId: string): boolean {
+    return customerPoLinesFor(poId).some((l) => sosForPoLine(l.id).length > 0);
+  }
+  function checkSoAgainstPo(so: SalesOrder): string | null {
+    const previous = soById(so.id);
+    if (previous?.poLineId && previous.poLineId !== so.poLineId) return "The linked customer PO line cannot change";
+    if (!so.poLineId) return null;
+    const ln = db.customerPoLines.find((l) => String(l.id) === String(so.poLineId));
+    const po = ln ? customerPoById(ln.poId) : null;
+    if (!ln || !po) return "The linked customer PO line no longer exists";
+    if (po.status !== "Open") return `This customer PO is ${po.status}`;
+    if (so.customerId !== po.customerId) return "The SO customer must match the customer PO";
+    if (String(so.fgId) !== String(ln.fgId)) return "The SO Finish Good must match the PO line";
+    const open = poLineOpenQty(ln.id, so.id);
+    if ((Number(so.orderQty) || 0) > open) return `Quantity exceeds the PO line open qty ${Engine.fmtNum(open, 0)}`;
+    return null;
+  }
+  function saveCustomerPo(
+    rec: CustomerPo, lines: CustomerPoLine[], isNew: boolean,
+  ): { po: CustomerPo } | { error: string } {
+    if (!createRbac(db.meta.user.role).canEditSO()) return { error: "Only Marketing or Admin may edit customer POs" };
+    const previous = customerPoById(rec.id);
+    if (previous && poHasSos(rec.id) && previous.customerId !== rec.customerId) {
+      return { error: "This PO already has sales orders - its customer cannot change" };
+    }
+    const poNo = rec.poNo.trim();
+    if (!rec.customerId) return { error: "Select a customer" };
+    if (!poNo) return { error: "Customer PO number is required" };
+    if (!lines.length) return { error: "Add at least one PO line" };
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i];
+      if (!l.fgId) return { error: `Line ${i + 1}: select a Finish Good` };
+      if (!((Number(l.qty) || 0) > 0)) return { error: `Line ${i + 1}: quantity must be positive` };
+      if (!l.deliveryDate) return { error: `Line ${i + 1}: delivery date is required` };
+    }
+    const dup = db.customerPos.find((p) => String(p.id) !== String(rec.id)
+      && p.customerId === rec.customerId && p.poNo.trim().toLowerCase() === poNo.toLowerCase());
+    if (dup) return { error: `${dup.poNo} is already registered for this customer` };
+    const before = isNew ? [] : customerPoLinesFor(rec.id);
+    for (const old of before) {
+      const opened = poLineOpenedQty(old.id);
+      if (!sosForPoLine(old.id).length) continue;
+      const next = lines.find((l) => l.id === old.id);
+      if (!next) return { error: `Line ${old.lineNo} already has sales orders - it cannot be removed` };
+      if (next.fgId !== old.fgId) return { error: `Line ${old.lineNo} already has sales orders - its Finish Good cannot change` };
+      if ((Number(next.qty) || 0) < opened) {
+        return { error: `Line ${old.lineNo} already has ${Engine.fmtNum(opened, 0)} pcs in sales orders - qty cannot go below that` };
+      }
+    }
+    const po: CustomerPo = { ...rec, poNo, note: rec.note.trim() };
+    if (isNew) {
+      po.id = uid("CPO");
+      po.status = "Open";
+      po.createdBy = db.meta.user.email || db.meta.user.name || "";
+    }
+    const nextLines: CustomerPoLine[] = lines.map((l, i) => ({
+      ...l, id: l.id || uid("CPL"), poId: po.id, lineNo: i + 1, note: l.note.trim(),
+    }));
+    const keep = new Set(nextLines.map((l) => l.id));
+    before.filter((l) => !keep.has(l.id)).forEach((l) => sync?.mark("t_customer_po_line", l.id, "delete"));
+    db.customerPoLines = db.customerPoLines.filter((l) => String(l.poId) !== String(po.id)).concat(nextLines);
+    replaceRow(db.customerPos, "id", po.id, po, false);
+    sync?.mark("t_customer_po", po.id);
+    nextLines.forEach((l) => sync?.mark("t_customer_po_line", l.id));
+    const cust = customerById(po.customerId);
+    audit(isNew ? "CREATE" : "UPDATE", "Customer PO",
+      `${po.poNo} - ${cust ? cust.name : po.customerId}, ${nextLines.length} line(s) [${po.status}]`);
+    save();
+    return { po };
+  }
+  function cancelCustomerPo(id: string): string | null {
+    if (!createRbac(db.meta.user.role).canEditSO()) return "Only Marketing or Admin may edit customer POs";
+    const po = customerPoById(id);
+    if (!po) return "Customer PO not found";
+    if (poHasSos(id)) return "This PO already has sales orders - it cannot be cancelled";
+    po.status = "Cancelled";
+    sync?.mark("t_customer_po", po.id);
+    audit("CANCEL", "Customer PO", po.poNo);
+    save();
+    return null;
+  }
+  function deleteCustomerPo(id: string): string | null {
+    if (!createRbac(db.meta.user.role).canEditSO()) return "Only Marketing or Admin may edit customer POs";
+    const po = customerPoById(id);
+    if (!po) return "Customer PO not found";
+    if (poHasSos(id)) return "This PO already has sales orders - it cannot be deleted";
+    customerPoLinesFor(id).forEach((l) => sync?.mark("t_customer_po_line", l.id, "delete"));
+    db.customerPoLines = db.customerPoLines.filter((l) => String(l.poId) !== String(id));
+    db.customerPos = db.customerPos.filter((x) => String(x.id) !== String(id));
+    sync?.mark("t_customer_po", id, "delete");
+    audit("DELETE", "Customer PO", po.poNo);
+    save();
+    return null;
   }
   /* ---------- PPIC netting output ---------- */
   function savePpicRun(inp: PpicRunInput): PpicRunResult {
@@ -1620,6 +1744,8 @@ export function createStore(opts: {
     formulaStabById, formulaMachineById, packagingById, mixerById,
     saveBOM, deleteBOM,
     soById, saveSalesOrder, transitionSO, deleteSalesOrder, savePpicRun,
+    customerPoById, customerPoLinesFor, sosForPoLine, poLineOpenedQty, poLineOpenQty, poLineProgress,
+    checkSoAgainstPo, saveCustomerPo, cancelCustomerPo, deleteCustomerPo,
     txnById, sohOf, openingOf, allocatedOf, availableOf, ledgerFor, postTxn,
     poById, createPoFromPr, savePurchaseOrder, receivePoLine,
     lotById, saveLot, setLotStatus, reservedOnLot, releasedLots, fefoPick,

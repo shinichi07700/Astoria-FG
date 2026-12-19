@@ -54,6 +54,11 @@ export function SalesOrderPage() {
   const cols: Col<SalesOrder>[] = [
     { label: "No SO", cls: "mono", render: (s) => <b>{s.noSo}</b> },
     { label: "Customer", render: (s) => custName(s.customerId) },
+    { label: "Customer PO", cls: "mono", render: (s) => {
+      const line = db.customerPoLines.find((l) => l.id === s.poLineId);
+      const po = line ? store.customerPoById(line.poId) : null;
+      return po ? `${po.poNo} / line ${line!.lineNo}` : "-";
+    } },
     {
       label: "Finish Good",
       render: (s) => {
@@ -136,7 +141,7 @@ export function SalesOrderPage() {
   );
 }
 
-function SalesOrderEditor(props: {
+export function SalesOrderEditor(props: {
   rec: SalesOrder; isNew: boolean; fgs: Fg[]; customers: { id: string; name: string }[];
   locked: boolean; onClose(): void; onSave(rec: SalesOrder): void;
 }) {
@@ -144,6 +149,9 @@ function SalesOrderEditor(props: {
   const toast = useToast();
   const { rec, fgs, customers, locked } = props;
   const [draft, setDraft] = useState<SalesOrder>({ ...rec });
+  const db = useDb();
+  const poLine = db.customerPoLines.find((l) => l.id === draft.poLineId);
+  const po = poLine ? store.customerPoById(poLine.poId) : null;
 
   const custOpts: [string, string][] = ([["", "(no customer)"]] as [string, string][])
     .concat(customers.map((c) => [c.id, `${c.name || c.id}  (${c.id})`] as [string, string]));
@@ -166,6 +174,8 @@ function SalesOrderEditor(props: {
     }
     if (draft.orderQty <= 0) return toast("Order quantity must be positive", "err");
     if (!draft.deliveryDate) return toast("Delivery date is required", "err");
+    const poError = store.checkSoAgainstPo(draft);
+    if (poError) return toast(poError, "err");
     const next: SalesOrder = {
       ...draft,
       kodeBarang: draft.kodeBarang.trim(),
@@ -188,17 +198,22 @@ function SalesOrderEditor(props: {
           This order is {rec.status} - commercial fields are locked.
         </div>
       )}
+      {po && poLine && <div className="hint" style={{ marginBottom: 10 }}>
+        Customer PO <b>{po.poNo}</b> / line {poLine.lineNo} - available for this SO: <b>{Engine.fmtNum(store.poLineOpenQty(poLine.id, draft.id), 0)} pcs</b>.
+      </div>}
       <div className="form-grid">
         <Field label="Customer" hint="Brand owner / customer (Master Customer).">
-          <ComboBox options={custOpts} value={draft.customerId} placeholder="Type to search customer…"
-            onChange={(v) => setDraft({ ...draft, customerId: v })} />
+          {locked || draft.poLineId ? <TextInput disabled value={customers.find((c) => c.id === draft.customerId)?.name || draft.customerId} />
+            : <ComboBox options={custOpts} value={draft.customerId} placeholder="Type to search customer…"
+              onChange={(v) => setDraft({ ...draft, customerId: v })} />}
         </Field>
         <Field label="Finish Good (Active only)" hint="Only Active SKUs may be ordered.">
-          <ComboBox options={fgOpts} value={draft.fgId} placeholder="Type to search Finish Good…"
-            onChange={(v) => {
-              const fg = fgs.find((f) => f.id === v);
-              setDraft({ ...draft, fgId: v, kodeBarang: fg ? fg.kodeFG : "" });
-            }} />
+          {locked || draft.poLineId ? <TextInput disabled value={fgs.find((f) => f.id === draft.fgId)?.deskripsi || draft.fgId} />
+            : <ComboBox options={fgOpts} value={draft.fgId} placeholder="Type to search Finish Good…"
+              onChange={(v) => {
+                const fg = fgs.find((f) => f.id === v);
+                setDraft({ ...draft, fgId: v, kodeBarang: fg ? fg.kodeFG : "" });
+              }} />}
         </Field>
         <Field label="F/G Code" hint="Auto-filled from the selected Finish Good (read-only).">
           <TextInput value={draft.kodeBarang} placeholder="Auto from Finish Good" disabled
@@ -213,7 +228,7 @@ function SalesOrderEditor(props: {
             onChange={(e) => setDraft({ ...draft, deliveryDate: e.target.value })} />
         </Field>
         <Field label="Note" hint="Order notes / special instructions">
-          <TextArea rows={2} value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} />
+          <TextArea rows={2} disabled={locked} value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} />
         </Field>
       </div>
     </Modal>
@@ -226,6 +241,8 @@ function SoView(props: {
   const { rec, db } = props;
   const custName = (id: string) => (id ? db.customers.find((c) => c.id === id)?.name || id : "-");
   const fg = db.fgs.find((f) => f.id === rec.fgId);
+  const poLine = db.customerPoLines.find((l) => l.id === rec.poLineId);
+  const po = db.customerPos.find((p) => p.id === poLine?.poId);
   const prs = db.purchaseReqs.filter((r) => r.soId === rec.id);
   const cos = db.calloffs.filter((r) => r.soId === rec.id);
   const wos = db.workOrdersBulk.filter((r) => r.soId === rec.id);
@@ -264,6 +281,7 @@ function SoView(props: {
       <dl className="kv" style={{ marginBottom: 12 }}>
         <dt>Status</dt><dd><span className={"pill " + soStatusClass(rec.status)}>{rec.status || "Draft"}</span></dd>
         <dt>Customer</dt><dd>{custName(rec.customerId)}</dd>
+        {po && poLine && <><dt>Customer PO</dt><dd className="mono">{po.poNo} / line {poLine.lineNo}</dd></>}
         <dt>Finish Good</dt><dd className="mono">{fg ? `${fg.kodeFG} - ${fg.deskripsi || ""}` : rec.fgId || "-"}</dd>
         <dt>F/G Code</dt><dd className="mono">{rec.kodeBarang || "-"}</dd>
         <dt>Order Qty</dt><dd>{Engine.fmtNum(rec.orderQty, 0)} pcs</dd>

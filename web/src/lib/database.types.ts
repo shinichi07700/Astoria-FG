@@ -1046,6 +1046,106 @@ export type Database = {
           },
         ]
       }
+      t_customer_po: {
+        Row: {
+          created_at: string
+          created_by: string
+          customer_id: string | null
+          id: string
+          note: string
+          po_date: string | null
+          po_no: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string
+          customer_id?: string | null
+          id: string
+          note?: string
+          po_date?: string | null
+          po_no?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          customer_id?: string | null
+          id?: string
+          note?: string
+          po_date?: string | null
+          po_no?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "t_customer_po_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "m_customer"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      t_customer_po_line: {
+        Row: {
+          created_at: string
+          delivery_date: string | null
+          fg_id: string | null
+          id: string
+          kode_barang: string
+          line_no: number
+          note: string
+          po_id: string
+          qty: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          delivery_date?: string | null
+          fg_id?: string | null
+          id: string
+          kode_barang?: string
+          line_no?: number
+          note?: string
+          po_id: string
+          qty?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          delivery_date?: string | null
+          fg_id?: string | null
+          id?: string
+          kode_barang?: string
+          line_no?: number
+          note?: string
+          po_id?: string
+          qty?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "t_customer_po_line_fg_id_fkey"
+            columns: ["fg_id"]
+            isOneToOne: false
+            referencedRelation: "fg_master"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "t_customer_po_line_po_id_fkey"
+            columns: ["po_id"]
+            isOneToOne: false
+            referencedRelation: "t_customer_po"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       t_delivery_line: {
         Row: {
           batch_lot: string
@@ -1816,6 +1916,7 @@ export type Database = {
           no_so: string
           note: string
           order_qty: number
+          po_line_id: string | null
           status: string
           updated_at: string
         }
@@ -1832,6 +1933,7 @@ export type Database = {
           no_so?: string
           note?: string
           order_qty?: number
+          po_line_id?: string | null
           status?: string
           updated_at?: string
         }
@@ -1847,6 +1949,7 @@ export type Database = {
           no_so?: string
           note?: string
           order_qty?: number
+          po_line_id?: string | null
           status?: string
           updated_at?: string
         }
@@ -1863,6 +1966,13 @@ export type Database = {
             columns: ["fg_id"]
             isOneToOne: false
             referencedRelation: "fg_master"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "t_sales_order_po_line_id_fkey"
+            columns: ["po_line_id"]
+            isOneToOne: false
+            referencedRelation: "t_customer_po_line"
             referencedColumns: ["id"]
           },
         ]

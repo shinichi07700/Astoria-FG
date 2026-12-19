@@ -150,6 +150,7 @@ export function seed(): Db {
     },
     materials, customers, salesReps: DEFAULT_SALES_REPS.map((r) => ({ ...r })), brands, formulas, packagings, fgs, boms, mixers,
     suppliers: [], formulaLab: [], formulaStab: [], formulaMachine: [],
+    customerPos: [], customerPoLines: [],
     salesOrders: [], purchaseReqs: [], calloffs: [], workOrdersBulk: [],
     purchaseOrders: [], inventoryLots: [], inventoryTxns: [], stagings: [],
     lineClearances: [], ipcRecords: [], woBulkPhases: [], btipTransfers: [],

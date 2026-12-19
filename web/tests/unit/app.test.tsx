@@ -4,7 +4,7 @@ import { NAV } from "../../src/ui/shell/nav";
 
 describe("route table", () => {
   it("covers every nav entry", () => {
-    expect(NAV).toHaveLength(23);
+    expect(NAV).toHaveLength(24);
     expect(routerBasepath("/next/")).toBe("/next");
   });
 });

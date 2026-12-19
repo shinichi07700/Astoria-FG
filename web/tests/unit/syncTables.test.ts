@@ -8,6 +8,7 @@ describe("sync tables", () => {
     expect(TABLES.map((t) => t.name)).toEqual([
       "m_supplier", "m_brand", "fg_master", "materials", "m_sales", "m_customer", "m_formula",
       "m_formula_lab", "m_formula_stab", "m_formula_machine", "m_packaging", "m_mixer", "boms",
+      "t_customer_po", "t_customer_po_line",
       "t_sales_order", "t_purchase_req", "t_calloff", "t_work_order_bulk",
       "t_purchase_order", "t_inventory_lot", "t_inventory_txn", "t_staging",
       "t_line_clearance", "t_ipc_record", "t_wo_bulk_phase", "t_btip_transfer",
@@ -42,6 +43,27 @@ describe("sync tables", () => {
   it("normalizes legacy brands without customerIds into the array shape", () => {
     const db = normalizeDb({ ...seed(), brands: [{ id: "MSL", name: "Marieskinlian", customerId: "CUST-MSL" } as never] });
     expect(db.brands[0]).toMatchObject({ id: "MSL", customerId: "CUST-MSL", customerIds: ["CUST-MSL"] });
+  });
+
+  it("round-trips customer PO headers, lines and the SO po_line_id link", () => {
+    const poT = TABLES.find((x) => x.name === "t_customer_po")!;
+    const po = { id: "CPO-1", poNo: "PO-MSL-0042", customerId: "CUST-MSL", poDate: "", status: "Open", note: "", createdBy: "mkt@x" };
+    expect(poT.toRow(po)).toEqual({
+      id: "CPO-1", po_no: "PO-MSL-0042", customer_id: "CUST-MSL", po_date: null,
+      status: "Open", note: "", created_by: "mkt@x",
+    });
+    expect(poT.fromRow(poT.toRow(po))).toEqual(po);
+    const lineT = TABLES.find((x) => x.name === "t_customer_po_line")!;
+    const ln = { id: "CPL-1", poId: "CPO-1", lineNo: 1, fgId: "FG-1", kodeBarang: "MSLSKLQ001A01", qty: 10000, deliveryDate: "2026-02-15", note: "" };
+    expect(lineT.toRow(ln)).toEqual({
+      id: "CPL-1", po_id: "CPO-1", line_no: 1, fg_id: "FG-1", kode_barang: "MSLSKLQ001A01",
+      qty: 10000, delivery_date: "2026-02-15", note: "",
+    });
+    expect(lineT.fromRow(lineT.toRow(ln))).toEqual(ln);
+    const soT = TABLES.find((x) => x.name === "t_sales_order")!;
+    expect(soT.toRow({ id: "SO-1", poLineId: "CPL-1" })).toMatchObject({ po_line_id: "CPL-1" });
+    expect(soT.toRow({ id: "SO-2" })).toMatchObject({ po_line_id: null });
+    expect(soT.fromRow({ id: "SO-2" })).toMatchObject({ poLineId: "" });
   });
 
   it("round-trips sales reps through snake_case", () => {

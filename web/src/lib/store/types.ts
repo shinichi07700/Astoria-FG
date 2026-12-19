@@ -228,6 +228,28 @@ export interface SalesOrder {
   status: string;
   note: string;
   createdBy: string;
+  poLineId?: string;
+}
+
+export interface CustomerPo {
+  id: string;
+  poNo: string;
+  customerId: string;
+  poDate: string;
+  status: string;
+  note: string;
+  createdBy: string;
+}
+
+export interface CustomerPoLine {
+  id: string;
+  poId: string;
+  lineNo: number;
+  fgId: string;
+  kodeBarang: string;
+  qty: number;
+  deliveryDate: string;
+  note: string;
 }
 
 export interface PurchaseReq {
@@ -587,6 +609,8 @@ export interface Db {
   packagings: Packaging[];
   mixers: Mixer[];
   boms: Bom[];
+  customerPos: CustomerPo[];
+  customerPoLines: CustomerPoLine[];
   salesOrders: SalesOrder[];
   purchaseReqs: PurchaseReq[];
   calloffs: Calloff[];
