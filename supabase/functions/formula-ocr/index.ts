@@ -18,9 +18,6 @@ Deno.serve(async (req) => {
     Deno.env.get("SUPABASE_ANON_KEY")!,
     { global: { headers: { Authorization: authorization } } },
   );
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) return json({ error: "invalid session" }, 401);
-
   const kindHeader = req.headers.get("x-ocr-kind") ?? "formula";
   const kind = ["formula", "lab", "stab", "machine"].includes(kindHeader) ? kindHeader : "formula";
   const envByKind: Record<string, string | undefined> = {
@@ -29,11 +26,12 @@ Deno.serve(async (req) => {
     stab: Deno.env.get("N8N_OCR_STAB_URL"),
     machine: Deno.env.get("N8N_OCR_MACHINE_URL"),
   };
-  const { data: ocrRow } = await supabase
-    .from("meta_kv")
-    .select("value")
-    .eq("key", "ocr_webhooks")
-    .maybeSingle();
+  const [{ data, error }, { data: ocrRow }] = await Promise.all([
+    supabase.auth.getUser(),
+    supabase.from("meta_kv").select("value").eq("key", "ocr_webhooks").maybeSingle(),
+  ]);
+  if (error || !data.user) return json({ error: "invalid session" }, 401);
+
   const savedValue = ocrRow?.value as unknown;
   const saved = savedValue && typeof savedValue === "object" && !Array.isArray(savedValue)
     ? savedValue as Record<string, unknown>
@@ -42,12 +40,13 @@ Deno.serve(async (req) => {
   const upstreamUrl = savedUrl || envByKind[kind];
   const upstreamToken = Deno.env.get("N8N_OCR_TOKEN");
   if (!upstreamUrl || !upstreamToken) return json({ error: `${kind} OCR is not configured` }, 503);
+  const contentType = req.headers.get("content-type");
+  if (!contentType || !req.body) return json({ error: "missing request body" }, 400);
 
-  const form = await req.formData();
   const upstream = await fetch(upstreamUrl, {
     method: "POST",
-    headers: { "X-Astoria-Token": upstreamToken },
-    body: form,
+    headers: { "X-Astoria-Token": upstreamToken, "Content-Type": contentType },
+    body: req.body,
   });
   const text = await upstream.text();
   return new Response(text, {
