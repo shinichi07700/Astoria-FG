@@ -329,8 +329,8 @@ export function SettingsPage() {
       <Card title="Business rules implemented (v1)">
         <div style={{ fontSize: 12.8, lineHeight: 1.7 }}>
           <ul style={{ margin: 0, paddingLeft: 18 }}>
-            <li><b>Kode Produk F/G (col A)</b> = Formula Code + '-' + FPS Kemas (fallback to whichever exists).</li>
-            <li><b>Status F/G (col C)</b>: Discontinue flag &rarr; Non Aktif; missing Formula or FPS &rarr; Non Aktif; missing Kode NA &rarr; Pending BPOM; expired Tgl Expire NA &rarr; Non Aktif; otherwise Aktif.</li>
+            <li><b>Kode Produk F/G (col A)</b> = Formula Code + '-' + Packaging Code (fallback to whichever exists).</li>
+            <li><b>Status F/G (col C)</b>: Discontinue flag &rarr; Non Aktif; missing Formula Code or Packaging Code &rarr; Non Aktif; missing Kode NA &rarr; Pending BPOM; expired Tgl Expire NA &rarr; Non Aktif; otherwise Aktif.</li>
             <li><b>Audit</b>: every change stores user + WIB timestamp (GMT+7), like columns H and I.</li>
             <li><b>BOM</b>: complete material list - section A formula (bulk) raw materials per batch, section B kemas components per piece, with loss %, supported-by and Accurate item codes.</li>
             <li><b>Simulation</b>: gross = qty/unit x order qty x (1+loss%). Stocked items: on-hand part &rarr; Material Request, shortage &rarr; Purchase Request. Non-stock items: fully Purchase Request.</li>

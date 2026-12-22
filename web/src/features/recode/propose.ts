@@ -20,7 +20,7 @@ export function waktuVal(s: string): number {
   return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] ?? 0)).getTime();
 }
 
-/* Legacy rows still carry the FFS-FPS id and have no 13-char segments. */
+/* Legacy rows still carry the old formula|packaging id and have no 13-char segments. */
 export function legacyRows(db: Db): Fg[] {
   return db.fgs
     .filter((f) => f.id.includes("|") && !(f.brandId && f.seq))
@@ -47,7 +47,7 @@ export function recodeError(db: Db, state: RecodeState): string | null {
   if (!state.brand || !db.brands.some((b) => b.id === state.brand)) return "Pick a brand";
   if (!fo) return "Pick the formula master";
   if (!Engine.appOf(fo.kategori) || !fo.dosageForm) return "Formula needs category + dosage form first";
-  if (!pa) return "Pick the FPS master";
+  if (!pa) return "Pick the Packaging Code master";
   if (!state.seq || state.seq > 999 || !/^[A-Z]$/.test(state.size)) return "Seq/size invalid";
   const rev = Number(pa.revisi) || 1;
   const code = Engine.skuCode({

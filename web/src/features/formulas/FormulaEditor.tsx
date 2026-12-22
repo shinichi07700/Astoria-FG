@@ -114,7 +114,7 @@ export function FormulaEditor({ row, isNew, onClose }: { row: Formula; isNew: bo
   }
 
   return (
-    <Modal wide title={isNew ? "New formula (FFS)" : `Edit formula ${row.id}`} onClose={onClose}
+    <Modal wide title={isNew ? "New Formula Code" : `Edit formula ${row.id}`} onClose={onClose}
       actions={[{ label: "Save all", cls: "primary", onClick: save }]}>
       <div className="btn-row" style={{ marginBottom: 10, alignItems: "center" }}>
         <Btn onClick={() => setTab("comp")} disabled={busy}>{tab === "comp" ? "▸ " : ""}Composition</Btn>
@@ -156,7 +156,7 @@ export function FormulaEditor({ row, isNew, onClose }: { row: Formula; isNew: bo
         <>
           <div className="form-grid">
             <Field label="Formula code"
-              hint={isNew ? "Becomes the FFS mirror on new F/G rows" : "Changing the code breaks existing F/G links — use a revision formula instead"}>
+              hint={isNew ? "Becomes the Formula Code mirror on new F/G rows" : "Changing the code breaks existing F/G links — use a revision formula instead"}>
               <TextInput value={formula.id} disabled={!isNew} onChange={(e) => setFormula({ ...formula, id: e.target.value })} />
             </Field>
             <Field label="Customer" hint="Type to search, or leave blank for all customers">

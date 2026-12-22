@@ -18,10 +18,10 @@ const CHECKLISTS: Record<ClearanceType, string[]> = {
     "Equipment clean & calibrated", "Raw materials verified vs BOM & released lots",
     "Weighing balance verified", "Environmental (RH / temp) within limit"],
   "FR-QA-22": ["Packing line cleared", "Correct packaging components staged",
-    "Inkjet / label artwork verified vs FPS", "Carton & master shipper correct",
+    "Inkjet / label artwork verified vs Packaging Code", "Carton & master shipper correct",
     "Sealer / shrink-tunnel settings verified", "Bulk release & BTIP transfer confirmed"],
   "FR-QA-23": ["Batch code correct vs work order", "Expiry date (ED) correct",
-    "Inkjet legible & correctly positioned", "Coding syntax matches FPS master",
+    "Inkjet legible & correctly positioned", "Coding syntax matches Packaging Code master",
     "Batch / ED verified against SO & label spec"],
 };
 const IPC_PARAMS: [string, string][] = [

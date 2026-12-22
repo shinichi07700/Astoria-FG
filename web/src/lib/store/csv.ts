@@ -10,7 +10,7 @@ export function crosswalkRows(db: Db): string[][] {
 
 export function masterCsvRows(db: Db): (string | number)[][] {
   const rows: (string | number)[][] = [["F/G Product Code", "Legacy Code", "Product Description", "F/G Status", "Brand",
-    "App", "Form", "Seq", "Size", "Netto mL", "Rev", "Formula Code", "FPS Packaging",
+    "App", "Form", "Seq", "Size", "Netto mL", "Rev", "Formula Code", "Packaging Code",
     "NA Code", "NA Expiry Date", "Discontinue / Revision Flag", "Modified By", "Updated At"]];
   db.fgs.slice().sort((a, b) => a.kodeFG.localeCompare(b.kodeFG) || a.deskripsi.localeCompare(b.deskripsi))
     .forEach((f) => {

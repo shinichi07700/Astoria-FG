@@ -65,8 +65,8 @@ export function FgPage() {
     { label: "Description", render: (f) => f.deskripsi },
     { label: "Status", render: (f) => <StatusPill status={f.status} /> },
     { label: "Brand", render: (f) => f.brandId || "—" },
-    { label: "Formula", render: (f) => f.formulaId || f.ffs || "—" },
-    { label: "FPS", render: (f) => f.packagingId || f.fps || "—" },
+    { label: "Formula Code", render: (f) => f.formulaId || f.ffs || "—" },
+    { label: "Packaging Code", render: (f) => f.packagingId || f.fps || "—" },
     { label: "NA", render: (f) => f.kodeNA || <span className="hint">Pending</span> },
     { label: "NA expiry", render: (f) => f.tglExpire || "—" },
     { label: "Disc.", render: (f) => f.discontinue ? <Tag>Yes</Tag> : "" },
@@ -94,7 +94,7 @@ export function FgPage() {
           {can && <Btn variant="primary" onClick={() => setEditor({ row: blankFg(), isNew: true })}>New F/G</Btn>}
         </>} />
       {legacyCount > 0 && (
-        <Card title="Legacy rows detected" hint={`${legacyCount} rows use the old FFS|FPS ids`} tight>
+        <Card title="Legacy rows detected" hint={`${legacyCount} rows use the old formula|packaging ids`} tight>
           <p style={{ margin: 0, fontSize: 13 }}>
             These rows can still be edited. Use <b>Control → SKU Recode</b> (Admin) to assign the 13-character code;
             the legacy code is kept as an alias.
@@ -153,7 +153,7 @@ export function FgEditor({ row, isNew, onClose }: { row: Fg; isNew: boolean; onC
       toast("F/G updated", "ok"); onClose(); return;
     }
     if (legacy) {
-      if (!draft.ffs.trim() || !draft.fps.trim()) return toast("FFS and FPS are required", "err");
+      if (!draft.ffs.trim() || !draft.fps.trim()) return toast("Formula Code and Packaging Code are required", "err");
       store.saveFG({ ...draft, formulaId: draft.ffs, packagingId: draft.fps }, isNew, isNew ? null : row.id);
       toast("F/G updated", "ok"); onClose(); return;
     }
@@ -162,7 +162,7 @@ export function FgEditor({ row, isNew, onClose }: { row: Fg; isNew: boolean; onC
     if (!formula) return toast("Formula not found", "err");
     if (!Engine.appOf(formula.kategori)) return toast("Formula has no category", "err");
     if (!formula.dosageForm) return toast("Formula has no dosage form", "err");
-    if (!draft.packagingId || !pack) return toast("FPS packaging is required", "err");
+    if (!draft.packagingId || !pack) return toast("Packaging Code is required", "err");
 
     if (!isNew) {
       const d = deriveSku(db, draft);
@@ -210,8 +210,8 @@ export function FgEditor({ row, isNew, onClose }: { row: Fg; isNew: boolean; onC
       <div className="form-grid">
         {legacy ? (
           <>
-            <Field label="FFS (formula code)"><TextInput value={draft.ffs} onChange={(e) => setDraft({ ...draft, ffs: e.target.value })} /></Field>
-            <Field label="FPS (packaging code)"><TextInput value={draft.fps} onChange={(e) => setDraft({ ...draft, fps: e.target.value })} /></Field>
+            <Field label="Formula Code"><TextInput value={draft.ffs} onChange={(e) => setDraft({ ...draft, ffs: e.target.value })} /></Field>
+            <Field label="Packaging Code"><TextInput value={draft.fps} onChange={(e) => setDraft({ ...draft, fps: e.target.value })} /></Field>
           </>
         ) : issued ? (
           <Field label="Code segments" hint="Frozen for issued SKUs — use Rev F / Rev P to change formula or packaging">
@@ -223,13 +223,13 @@ export function FgEditor({ row, isNew, onClose }: { row: Fg; isNew: boolean; onC
               <ComboBox options={[["", "— select brand —"], ...db.brands.map((b) => [b.id, `${b.id} — ${b.name}`] as [string, string])]}
                 value={draft.brandId} onChange={(v) => setDraft({ ...draft, brandId: v, formulaId: "", packagingId: "" })} />
             </Field>
-            <Field label="Formula (FFS)">
+            <Field label="Formula Code">
               {formulaOpts.length
                 ? <ComboBox options={[["", "— select formula —"], ...formulaOpts]} value={draft.formulaId}
                     onChange={(v) => setDraft({ ...draft, formulaId: v })} />
                 : <span className="hint">No formulas for this brand's customer.</span>}
             </Field>
-            <Field label="Packaging (FPS)">
+            <Field label="Packaging Code">
               {packOpts.length
                 ? <ComboBox options={[["", "— select packaging —"], ...packOpts]} value={draft.packagingId}
                     onChange={(v) => setDraft({ ...draft, packagingId: v })} />

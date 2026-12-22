@@ -78,7 +78,7 @@ function RecodeRow({ fg }: { fg: Fg }) {
     ...db.formulas.map((x): [string, string] => [x.id, x.id + " - " + (x.productName || "")]),
   ];
   const packagingOpts: [string, string][] = [
-    ["", "(FPS)"],
+    ["", "(Packaging Code)"],
     ...db.packagings.map((x): [string, string] => [x.id, x.id + " \u00b7 " + (x.volumeMl || 0) + " mL"]),
   ];
 
@@ -95,8 +95,8 @@ function RecodeRow({ fg }: { fg: Fg }) {
         <Field label="Formula">
           <ComboBox options={formulaOpts} value={st.formulaId} onChange={(v) => pick({ formulaId: v })} placeholder="Formula..." />
         </Field>
-        <Field label="FPS">
-          <ComboBox options={packagingOpts} value={st.packagingId} onChange={(v) => pick({ packagingId: v })} placeholder="FPS..." />
+        <Field label="Packaging Code">
+          <ComboBox options={packagingOpts} value={st.packagingId} onChange={(v) => pick({ packagingId: v })} placeholder="Packaging Code..." />
         </Field>
         <Field label="Seq (override)">
           <TextInput

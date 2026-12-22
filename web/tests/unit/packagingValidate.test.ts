@@ -11,7 +11,7 @@ describe("packagingError", () => {
     expect(packagingError(base)).toBeNull();
   });
   it("requires a code and positive volume", () => {
-    expect(packagingError({ ...base, id: " " })).toBe("FPS code is required");
+    expect(packagingError({ ...base, id: " " })).toBe("Packaging Code is required");
     expect(packagingError({ ...base, volumeMl: 0 })).toBe("Volume must be greater than 0");
   });
   it("bounds the revision and the fill band", () => {

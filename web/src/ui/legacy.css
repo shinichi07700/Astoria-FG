@@ -653,7 +653,7 @@ table.sub-preview td:first-child { width: 220px; color: var(--muted); font-weigh
 table.sub-preview td.sub-blank { color: var(--faint); font-style: italic; }
 .sub-lamps { white-space: nowrap; }
 
-/* Nested machine editor: phase -> step -> machine param-set (FFS tab 6). */
+/* Nested machine editor: phase -> step -> machine param-set (Formula Code tab 6). */
 .sub-phase { border: 1px solid var(--line-strong); border-radius: 6px; margin-bottom: 10px; overflow: hidden; }
 .sub-phase > .sub-ph-head { background: var(--accent-soft); padding: 6px 9px; display: flex; gap: 8px; align-items: center; }
 .sub-step { border-top: 1px solid var(--line); padding: 8px 9px; }

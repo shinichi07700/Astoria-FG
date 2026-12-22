@@ -36,7 +36,7 @@ export function PackagingsPage() {
   ).slice().sort((a, b) => a.id.localeCompare(b.id));
 
   const cols: Col<Packaging>[] = [
-    { label: "FPS code", render: (p) => <b>{p.id}</b> },
+    { label: "Packaging Code", render: (p) => <b>{p.id}</b> },
     { label: "Customer", render: (p) => (db.customers.find((c) => c.id === p.customerId)?.name ?? p.customerId) || "—" },
     { label: "Product", render: (p) => p.productName || "—" },
     { label: "Netto", cls: "num", render: (p) => `${Engine.fmtNum(p.volumeMl)} mL` },
@@ -61,7 +61,7 @@ export function PackagingsPage() {
 
   return (
     <>
-      <PageHead title="Master Packaging (FPS)" sub={`${db.packagings.length} packaging codes`}
+      <PageHead title="Master Packaging Code" sub={`${db.packagings.length} packaging codes`}
         actions={can ? <Btn variant="primary" onClick={() => { setDraft(emptyPackaging()); setOriginalId(null); }}>New packaging</Btn> : undefined} />
       <Card title="Packaging" tight actions={<TextInput placeholder="Search code or product…" value={q} onChange={(e) => setQ(e.target.value)} />}>
         <DataTable cols={cols} rows={rows} getKey={(p) => p.id} emptyText="No packaging codes match." />
@@ -87,7 +87,7 @@ export function PackagingEditor({ row, isNew, onClose }: { row: Packaging; isNew
   function save() {
     const err = packagingError(draft);
     if (err) return toast(err, "err");
-    if (isNew && db.packagings.some((p) => p.id === draft.id.trim())) return toast("FPS code already exists", "err");
+    if (isNew && db.packagings.some((p) => p.id === draft.id.trim())) return toast("Packaging Code already exists", "err");
     if (draft.lines.some((l) => !l.materialCode)) return toast("Every component line needs a material", "err");
     store.saveMaster("packaging", {
       ...draft, id: draft.id.trim(), revisi: Number(draft.revisi) || 1,
@@ -98,10 +98,10 @@ export function PackagingEditor({ row, isNew, onClose }: { row: Packaging; isNew
   }
 
   return (
-    <Modal wide title={isNew ? "New packaging (FPS)" : `Edit packaging ${row.id}`} onClose={onClose}
+    <Modal wide title={isNew ? "New Packaging Code" : `Edit packaging ${row.id}`} onClose={onClose}
       actions={[{ label: "Save", cls: "primary", onClick: save }]}>
       <div className="form-grid">
-        <Field label="FPS code"><TextInput value={draft.id} onChange={(e) => setDraft({ ...draft, id: e.target.value })} /></Field>
+        <Field label="Packaging Code"><TextInput value={draft.id} onChange={(e) => setDraft({ ...draft, id: e.target.value })} /></Field>
         <Field label="Customer">
           <Select value={draft.customerId} onChange={(v) => setDraft({ ...draft, customerId: v })}
             options={[["", "— all customers —"], ...db.customers.map((c) => [c.id, c.name] as [string, string])]} />

@@ -183,8 +183,8 @@ export function FormulasPage() {
   return (
     <>
       <PageHead
-        title="Master Formula (FFS)"
-        sub="FFS = composition + product specification + test result + machine setup. Click a row to preview composition & stability; Edit opens the wide modal with all four parts. Maintained by R&D Formula."
+        title="Master Formula Code"
+        sub="Each Formula Code covers composition + product specification + test result + machine setup. Click a row to preview composition & stability; Edit opens the wide modal with all four parts. Maintained by R&D Formula."
         actions={can ? (
           <button type="button" className="btn btn-primary"
             onClick={() => setEditor({ row: emptyFormula(), isNew: true })}>+ New Formula</button>

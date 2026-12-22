@@ -126,9 +126,9 @@ export type StateKey = keyof typeof STATES_RAW;
 export const STATES: Record<StateKey, StateDef> = STATES_RAW;
 
 export const DASH_ENTITIES: Record<string, readonly string[]> = {
-  "RND Formula":  ["Master F/G", "Master Formula (FFS)", "Bill of Material",
+  "RND Formula":  ["Master F/G", "Master Formula Code", "Bill of Material",
                    "Formula Product Specification", "Formula Test Result", "Formula Machine Setup"],
-  "RND Kemas":    ["Master F/G", "Master Packaging (FPS)", "Bill of Material"],
+  "RND Kemas":    ["Master F/G", "Master Packaging Code", "Bill of Material"],
   "Regulatory":   ["Master F/G"],
   "Marketing":    ["Master Customer", "Master Sales", "Master Brand", "Sales Order", "Master F/G"],
   "PPIC":         ["Bill of Material", "PPIC Netting", "Sales Order", "Purchase Request",
@@ -143,6 +143,15 @@ export const DASH_ENTITIES: Record<string, readonly string[]> = {
                    "Inventory Lot", "BTIP Transfer"],
   "Finance":      ["Purchase Order", "Sales Order", "Delivery Order", "FG Receipt"],
 };
+
+const LEGACY_ENTITY_ALIASES: Record<string, string> = {
+  "Master Formula (FFS)": "Master Formula Code",
+  "Master Packaging (FPS)": "Master Packaging Code",
+};
+
+export function canonicalEntity(entity: string): string {
+  return LEGACY_ENTITY_ALIASES[entity] ?? entity;
+}
 
 const everyRole = (list: readonly string[], role: string) => list.includes(role);
 
@@ -163,7 +172,7 @@ export function createRbac(role: string) {
   const lockedGroups = (entity: StateKey, status: string): readonly string[] =>
     STATES[entity]?.lockAfter?.[status as never] ?? [];
   const canSeeActivity = (entity: string) =>
-    isAdmin() || (DASH_ENTITIES[role] ?? []).includes(entity);
+    isAdmin() || (DASH_ENTITIES[role] ?? []).includes(canonicalEntity(entity));
   return {
     isAdmin,
     canEditFG: () => everyRole(FG_EDITOR_ROLES, role),

@@ -1,4 +1,5 @@
 import { normalizeDb } from "../store/createStore";
+import { canonicalEntity } from "../rbac";
 import type { Db } from "../store/types";
 import type { Mark } from "./engine";
 import { TABLES } from "./tables";
@@ -62,7 +63,7 @@ export function mergeCloud(input: {
 
   const cloudAudit = (rows.audit_log ?? []).map((a) => ({
     ts: String(a.ts ?? ""), user: String(a.user_name ?? ""), role: String(a.role ?? ""),
-    action: String(a.action ?? ""), entity: String(a.entity ?? ""), detail: String(a.detail ?? ""),
+    action: String(a.action ?? ""), entity: canonicalEntity(String(a.entity ?? "")), detail: String(a.detail ?? ""),
   }));
   db.audit = local.audit.slice(0, input.auditQueue).concat(cloudAudit).slice(0, 1000);
 

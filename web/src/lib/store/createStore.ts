@@ -1,5 +1,5 @@
 import { Engine } from "../engine";
-import { createRbac } from "../rbac";
+import { canonicalEntity, createRbac } from "../rbac";
 import { seed } from "./seed";
 import { exportCrosswalkCSV, exportMasterCSV } from "./csv";
 import {
@@ -264,7 +264,9 @@ export function normalizeDb(raw: Partial<Db> | null | undefined): Db {
     deliveryLines: base.deliveryLines ?? [],
     sims: base.sims ?? [],
     requests: base.requests ?? [],
-    audit: (base.audit ?? []) as AuditEntry[],
+    audit: ((base.audit ?? []) as AuditEntry[]).map((a) => ({
+      ...a, entity: canonicalEntity(String(a.entity ?? "")),
+    })),
   };
   db.packagings.forEach((p) => {
     if (p.volumeMl == null) {
@@ -316,11 +318,11 @@ const MASTER_CFG = {
   sales: { table: "m_sales", store: "salesReps", label: "Master Sales", describe: (s: SalesRep) => `${s.id} ${s.name || ""}` },
   brand: { table: "m_brand", store: "brands", label: "Master Brand", describe: (b: Brand) => `${b.id} ${b.name || ""}` },
   supplier: { table: "m_supplier", store: "suppliers", label: "Master Supplier", describe: (s: Supplier) => `${s.id} ${s.name || ""}` },
-  formula: { table: "m_formula", store: "formulas", label: "Master Formula (FFS)", describe: (f: Formula) => `${f.id} kategori ${f.kategori || "-"} BJ ${f.bj || 1}` },
+  formula: { table: "m_formula", store: "formulas", label: "Master Formula Code", describe: (f: Formula) => `${f.id} kategori ${f.kategori || "-"} BJ ${f.bj || 1}` },
   formulaLab: { table: "m_formula_lab", store: "formulaLab", label: "Formula Product Specification", describe: (r: FormulaLab) => `${r.id} ${r.specs.length} spec params (${r.status || "Draft"})` },
   formulaStab: { table: "m_formula_stab", store: "formulaStab", label: "Formula Test Result", describe: (r: FormulaStab) => `${r.id} week ${r.weeksObserved || 0}/${r.weeksTotal || 0} (${r.status || "Draft"})` },
   formulaMachine: { table: "m_formula_machine", store: "formulaMachine", label: "Formula Machine Setup", describe: (r: FormulaMachine) => `${r.id} ${r.mixerId || "-"} ${r.phases.length} phases (${r.status || "Draft"})` },
-  packaging: { table: "m_packaging", store: "packagings", label: "Master Packaging (FPS)", describe: (p: Packaging) => `${p.id} ${Engine.fmtNum(p.volumeMl || 0)} mL${p.fillTolPct ? ` ±${Engine.fmtNum(p.fillTolPct)}%` : ""}` },
+  packaging: { table: "m_packaging", store: "packagings", label: "Master Packaging Code", describe: (p: Packaging) => `${p.id} ${Engine.fmtNum(p.volumeMl || 0)} mL${p.fillTolPct ? ` ±${Engine.fmtNum(p.fillTolPct)}%` : ""}` },
   mixer: { table: "m_mixer", store: "mixers", label: "Mixer catalogue", describe: (m: Mixer) => `${m.id} ${m.name || ""} ${m.capacityKg || 0} kg` },
 } satisfies Record<keyof MasterMap, { table: string; store: MasterStore; label: string; describe: (rec: never) => string }>;
 

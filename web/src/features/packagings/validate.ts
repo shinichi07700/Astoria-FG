@@ -2,7 +2,7 @@ export function packagingError(p: {
   id: string; volumeMl: number; revisi: number; fillTolPct: number;
   fillMinMl: number | null; fillMaxMl: number | null;
 }): string | null {
-  if (!p.id.trim()) return "FPS code is required";
+  if (!p.id.trim()) return "Packaging Code is required";
   if (!(Number(p.volumeMl) > 0)) return "Volume must be greater than 0";
   const rev = Number(p.revisi);
   if (!Number.isFinite(rev) || rev < 1 || rev > 99) return "Revision must be between 1 and 99";
