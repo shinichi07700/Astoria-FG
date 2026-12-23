@@ -374,7 +374,7 @@ window.ViewsMaster = (function () {
     }
     lock(iBrand, !isLegacy && isNew && rights.brand, "Marketing owns brand codes; issued codes are frozen");
     lock(iFfs, !isLegacy && isNew && rights.ffs, "RND Formula owns the formula link; issued codes are frozen");
-    lock(iFps, !isLegacy && isNew && rights.fps, "RND Kemas owns the FPS link; issued codes are frozen");
+    lock(iFps, !isLegacy && isNew && rights.fps, "RND Packaging owns the FPS link; issued codes are frozen");
     lock(iDesc, rights.desc, "master-data roles");
     lock(iNa, rights.na, "Regulatory owns Kode NA");
     lock(iExp, rights.exp, "Regulatory owns the NA expiry date");
@@ -1447,7 +1447,7 @@ window.ViewsMaster = (function () {
     var db = Store.get();
     var canEdit = RBAC.canEditMaster("packagings");
     root.appendChild(UI.pageHead("Master Packaging (FPS)",
-      "Packaging parameters (FR-PD-03 / PD00100): variants, container, nominal fill volume with its absolute QA band, packing machines and process steps. NA is supplied by Regulatory on the F/G later. Maintained by RND Kemas.",
+      "Packaging parameters (FR-PD-03 / PD00100): variants, container, nominal fill volume with its absolute QA band, packing machines and process steps. NA is supplied by Regulatory on the F/G later. Maintained by RND Packaging.",
       canEdit ? [UI.btn("+ New Packaging", function () { packagingEditor(null); }, "btn-primary")] : []));
     var search = UI.input({ placeholder: "Search FPS code, product, customer, variant...", value: packFilter.q });
     search.addEventListener("input", function () { packFilter.q = search.value; draw(); });
@@ -1500,7 +1500,7 @@ window.ViewsMaster = (function () {
     root.appendChild(card);
     draw();
     if (!canEdit) root.appendChild(UI.el("div", { class: "hint", style: "margin-top:6px",
-      text: "Read-only for " + ((db.meta.user || {}).role || "your role") + " - the packaging master is maintained by RND Kemas." }));
+      text: "Read-only for " + ((db.meta.user || {}).role || "your role") + " - the packaging master is maintained by RND Packaging." }));
   }
 
   function packagingEditor(rec) {

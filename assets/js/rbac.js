@@ -7,25 +7,25 @@
    ============================================================ */
 window.RBAC = (function () {
 
-  var ROLES = ["Admin", "RND Formula", "RND Kemas", "Regulatory", "Marketing",
-    "PPIC", "Purchasing", "Warehouse", "Production", "QA", "Finance"];
+  var ROLES = ["Admin", "RND Formula", "RND Packaging", "Regulatory", "Marketing",
+    "PPIC", "Purchasing", "Warehouse", "Production", "QA", "QC", "Finance"];
 
   /* Master F/G write access: Admin plus the master-data owners. Marketing
      issues the brand segment of the 13-char SKU; Finance (copy codes), PPIC
      and QA (BMR / picking) consume the list read-only. */
-  var FG_EDITOR_ROLES = ["Admin", "RND Formula", "RND Kemas", "Regulatory", "Marketing"];
+  var FG_EDITOR_ROLES = ["Admin", "RND Formula", "RND Packaging", "Regulatory", "Marketing"];
   /* Field ownership inside the F/G editor - who may input/edit which column:
      Admin         -> everything
      RND Formula   -> Formula code + Deskripsi + Discontinue
-     RND Kemas     -> FPS code + Deskripsi + Discontinue
+     RND Packaging -> FPS code + Deskripsi + Discontinue
      Regulatory    -> Formula code + Deskripsi + Kode NA + Tgl Expire NA + Discontinue
      Marketing     -> Brand + Deskripsi (owns the brand segment of the SKU code) */
   var FG_FIELD_RIGHTS = {
-    "Admin":       { brand: true, ffs: true, fps: true, desc: true, na: true, exp: true, disc: true },
-    "RND Formula": { brand: false, ffs: true, fps: false, desc: true, na: false, exp: false, disc: true },
-    "RND Kemas":   { brand: false, ffs: false, fps: true, desc: true, na: false, exp: false, disc: true },
-    "Regulatory":  { brand: false, ffs: true, fps: false, desc: true, na: true, exp: true, disc: true },
-    "Marketing":   { brand: true, ffs: false, fps: false, desc: true, na: false, exp: false, disc: false }
+    "Admin":         { brand: true, ffs: true, fps: true, desc: true, na: true, exp: true, disc: true },
+    "RND Formula":   { brand: false, ffs: true, fps: false, desc: true, na: false, exp: false, disc: true },
+    "RND Packaging": { brand: false, ffs: false, fps: true, desc: true, na: false, exp: false, disc: true },
+    "Regulatory":    { brand: false, ffs: true, fps: false, desc: true, na: true, exp: true, disc: true },
+    "Marketing":     { brand: true, ffs: false, fps: false, desc: true, na: false, exp: false, disc: false }
   };
   /* Settings & Data (backups, reset, role management) is Admin-only once a
      cloud session exists; offline there are no accounts at all. */
@@ -39,7 +39,7 @@ window.RBAC = (function () {
     suppliers: ["Purchasing"],
     formulators: ["RND Formula"],
     formulas: ["RND Formula"],
-    packagings: ["RND Kemas"],
+    packagings: ["RND Packaging"],
     mixers: ["PPIC", "Production"]
   };
 
@@ -52,17 +52,17 @@ window.RBAC = (function () {
 
   /* Phase 3 warehouse / purchasing gates (they mirror the STATES transitions):
      Purchasing raises a PO from a PR, Warehouse/Purchasing receive goods,
-     QA dispositions a quarantine lot, Warehouse/Production stage & dispense. */
+     QA/QC dispositions a quarantine lot, Warehouse/Production stage & dispense. */
   var PURCHASERS = ["Purchasing"];
   var RECEIVERS = ["Warehouse", "Purchasing"];
-  var QA_RELEASE = ["QA"];
+  var QA_RELEASE = ["QA", "QC"];
   var STAGERS = ["Warehouse", "Production"];
 
-  /* Phase 4 QA/QC + production gates: QA signs line clearances (FR-QA-21/
+  /* Phase 4 QA/QC + production gates: QA/QC signs line clearances (FR-QA-21/
      22/23), IPC (FR-QA-25 / FR-QC-05) and the final release (FR-QC-06);
      Production runs the BMR phases, BTIP transfers and packing. The
      matching STATES transitions below carry the same roles. */
-  var QA_INSPECTORS = ["QA"];
+  var QA_INSPECTORS = ["QA", "QC"];
   var PRODUCERS = ["Production"];
 
   /* Phase 5 FG warehouse / logistics gates: Warehouse & Production receive
@@ -103,8 +103,8 @@ window.RBAC = (function () {
     lot: {
       statuses: ["Quarantine", "Released", "Rejected"],
       transitions: [
-        { from: "Quarantine", to: "Released", roles: ["QA"] },
-        { from: "Quarantine", to: "Rejected", roles: ["QA"] }
+        { from: "Quarantine", to: "Released", roles: ["QA", "QC"] },
+        { from: "Quarantine", to: "Rejected", roles: ["QA", "QC"] }
       ]
     },
     workOrderBulk: {
@@ -112,7 +112,7 @@ window.RBAC = (function () {
       transitions: [
         { from: "Planned", to: "Released", roles: ["PPIC"] },
         { from: "Released", to: "InProgress", roles: ["Production"] },
-        { from: "InProgress", to: "Done", roles: ["Production", "QA"] },
+        { from: "InProgress", to: "Done", roles: ["Production", "QA", "QC"] },
         { from: "Planned", to: "Void", roles: ["PPIC"] }
       ]
     },
@@ -121,25 +121,25 @@ window.RBAC = (function () {
       transitions: [
         { from: "Planned", to: "Released", roles: ["PPIC"] },
         { from: "Released", to: "InProgress", roles: ["Production"] },
-        { from: "InProgress", to: "Done", roles: ["Production", "QA"] },
+        { from: "InProgress", to: "Done", roles: ["Production", "QA", "QC"] },
         { from: "Planned", to: "Void", roles: ["PPIC"] }
       ]
     },
     lineClearance: {
       statuses: ["Open", "Passed", "Failed"],
       transitions: [
-        { from: "Open", to: "Passed", roles: ["QA"] },
-        { from: "Open", to: "Failed", roles: ["QA"] }
+        { from: "Open", to: "Passed", roles: ["QA", "QC"] },
+        { from: "Open", to: "Failed", roles: ["QA", "QC"] }
       ]
     },
     release: {
       statuses: ["Pending", "Approved", "Rejected", "Hold"],
       transitions: [
-        { from: "Pending", to: "Approved", roles: ["QA"] },
-        { from: "Pending", to: "Rejected", roles: ["QA"] },
-        { from: "Pending", to: "Hold", roles: ["QA"] },
-        { from: "Hold", to: "Approved", roles: ["QA"] },
-        { from: "Hold", to: "Rejected", roles: ["QA"] }
+        { from: "Pending", to: "Approved", roles: ["QA", "QC"] },
+        { from: "Pending", to: "Rejected", roles: ["QA", "QC"] },
+        { from: "Pending", to: "Hold", roles: ["QA", "QC"] },
+        { from: "Hold", to: "Approved", roles: ["QA", "QC"] },
+        { from: "Hold", to: "Rejected", roles: ["QA", "QC"] }
       ]
     },
     deliveryOrder: {
@@ -198,22 +198,24 @@ window.RBAC = (function () {
      Admin sees everything. The keys match the entity strings used in
      Store.audit() calls across the codebase. */
   var DASH_ENTITIES = {
-    "RND Formula":  ["Master F/G", "Master Formula Code", "Master Formulator", "Bill of Material",
-                     "Formula Product Specification", "Formula Test Result", "Formula Machine Setup"],
-    "RND Kemas":    ["Master F/G", "Master Packaging Code", "Bill of Material"],
-    "Regulatory":   ["Master F/G"],
-    "Marketing":    ["Master Customer", "Master Sales", "Master Brand", "Sales Order", "Master F/G"],
-    "PPIC":         ["Bill of Material", "PPIC Netting", "Sales Order", "Purchase Request",
-                     "Material Request", "Order Simulation", "Mixer catalogue"],
-    "Purchasing":   ["Master Supplier", "Master Material", "Purchase Order", "Inventory Lot",
-                     "Purchase Request"],
-    "Warehouse":    ["Inventory Lot", "Staging", "FG Receipt", "Delivery Order",
-                     "Purchase Order"],
-    "Production":   ["BMR Phase", "Bulk WO", "BTIP Transfer", "Pack WO", "Staging",
-                     "Line Clearance", "Mixer catalogue"],
-    "QA":           ["Line Clearance", "IPC Record", "Release", "Bulk WO", "Pack WO",
-                     "Inventory Lot", "BTIP Transfer"],
-    "Finance":      ["Purchase Order", "Sales Order", "Delivery Order", "FG Receipt"]
+    "RND Formula":   ["Master F/G", "Master Formula Code", "Master Formulator", "Bill of Material",
+                      "Formula Product Specification", "Formula Test Result", "Formula Machine Setup"],
+    "RND Packaging": ["Master F/G", "Master Packaging Code", "Bill of Material"],
+    "Regulatory":    ["Master F/G"],
+    "Marketing":     ["Master Customer", "Master Sales", "Master Brand", "Sales Order", "Master F/G"],
+    "PPIC":          ["Bill of Material", "PPIC Netting", "Sales Order", "Purchase Request",
+                      "Material Request", "Order Simulation", "Mixer catalogue"],
+    "Purchasing":    ["Master Supplier", "Master Material", "Purchase Order", "Inventory Lot",
+                      "Purchase Request"],
+    "Warehouse":     ["Inventory Lot", "Staging", "FG Receipt", "Delivery Order",
+                      "Purchase Order"],
+    "Production":    ["BMR Phase", "Bulk WO", "BTIP Transfer", "Pack WO", "Staging",
+                      "Line Clearance", "Mixer catalogue"],
+    "QA":            ["Line Clearance", "IPC Record", "Release", "Bulk WO", "Pack WO",
+                      "Inventory Lot", "BTIP Transfer"],
+    "QC":            ["Line Clearance", "IPC Record", "Release", "Bulk WO", "Pack WO",
+                      "Inventory Lot", "BTIP Transfer"],
+    "Finance":       ["Purchase Order", "Sales Order", "Delivery Order", "FG Receipt"]
   };
   function canSeeActivity(entity) {
     if (isAdmin()) return true;

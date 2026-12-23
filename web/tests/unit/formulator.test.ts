@@ -66,7 +66,7 @@ describe("formulator rbac", () => {
     expect(createRbac("RND Formula").canEditMaster("formulators")).toBe(true);
     expect(createRbac("Admin").canEditMaster("formulators")).toBe(true);
     expect(createRbac("Marketing").canEditMaster("formulators")).toBe(false);
-    expect(createRbac("RND Kemas").canEditMaster("formulators")).toBe(false);
+    expect(createRbac("RND Packaging").canEditMaster("formulators")).toBe(false);
   });
 
   it("shows Master Formulator activity to RND Formula", () => {
