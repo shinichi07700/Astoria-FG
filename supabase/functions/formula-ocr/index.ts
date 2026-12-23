@@ -26,11 +26,12 @@ Deno.serve(async (req) => {
     stab: Deno.env.get("N8N_OCR_STAB_URL"),
     machine: Deno.env.get("N8N_OCR_MACHINE_URL"),
   };
-  const [{ data, error }, { data: ocrRow }] = await Promise.all([
-    supabase.auth.getUser(),
+  const token = authorization.replace(/^Bearer\s+/i, "");
+  const [{ data: claimsData, error }, { data: ocrRow }] = await Promise.all([
+    supabase.auth.getClaims(token),
     supabase.from("meta_kv").select("value").eq("key", "ocr_webhooks").maybeSingle(),
   ]);
-  if (error || !data.user) return json({ error: "invalid session" }, 401);
+  if (error || !claimsData?.claims?.sub) return json({ error: "invalid session" }, 401);
 
   const savedValue = ocrRow?.value as unknown;
   const saved = savedValue && typeof savedValue === "object" && !Array.isArray(savedValue)
