@@ -9,7 +9,7 @@ export function stabLamps(f: Pick<Formula, "stabTk" | "stabTkul" | "stabT50" | "
 }
 export function emptyFormula(): Formula {
   return {
-    id: "", kategori: "Skincare", customerId: "", urutan: 0, bj: 1, phMin: "", phMax: "",
+    id: "", kategori: "Skincare", customerId: "", urutan: 0, formulatorId: "", bj: 1, phMin: "", phMax: "",
     viscosity: "", stabTk: "-", stabTkul: "-", stabT50: "-", stabTm: "-",
     productName: "", variant: "", pdrNo: "", specialHandling: [], dosageForm: "", note: "", lines: [],
   };
