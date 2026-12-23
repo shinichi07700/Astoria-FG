@@ -912,6 +912,28 @@ export type Database = {
         }
         Relationships: []
       }
+      role_permissions: {
+        Row: {
+          level: string
+          perm_key: string
+          role: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          level: string
+          perm_key: string
+          role: string
+          updated_at?: string
+        }
+        Update: {
+          level?: string
+          perm_key?: string
+          role?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       sims: {
         Row: {
           created_at: string
@@ -2320,6 +2342,36 @@ export type Database = {
           },
         ]
       }
+      user_permissions: {
+        Row: {
+          level: string
+          perm_key: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          level: string
+          perm_key: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          level?: string
+          perm_key?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_permissions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -2327,7 +2379,14 @@ export type Database = {
     Functions: {
       admin_audit_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       admin_prune_audit: { Args: { cutoff: string }; Returns: number }
+      audit_entity_perm_key: { Args: { entity: string }; Returns: string }
       auth_role: { Args: Record<PropertyKey, never>; Returns: string }
+      can_view: { Args: { p_key: string }; Returns: boolean }
+      can_view_material: { Args: { cat: string }; Returns: boolean }
+      can_write: { Args: { p_key: string }; Returns: boolean }
+      can_write_material: { Args: { cat: string }; Returns: boolean }
+      effective_perm: { Args: { p_key: string }; Returns: string }
+      material_perm_key: { Args: { cat: string }; Returns: string }
     }
     Enums: {
       [_ in never]: never

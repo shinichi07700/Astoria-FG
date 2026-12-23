@@ -115,7 +115,7 @@ function Page() {
           Your account ({session.role}) does not have permission to view <b>{item?.label ?? current}</b>.
           Ask an Admin to enable it in Master User &amp; Access.
         </p>
-        <button type="button" className="btn btn-primary" onClick={() => navigate({ to: "/dashboard" })}>
+        <button type="button" className="btn primary" onClick={() => navigate({ to: "/dashboard" })}>
           Back to Dashboard
         </button>
       </div>

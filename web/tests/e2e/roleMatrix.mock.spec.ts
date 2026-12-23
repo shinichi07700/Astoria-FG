@@ -97,7 +97,7 @@ test("PPIC loses the Control nav and cannot open settings, but keeps a read-only
   await expect(page.locator(".nav-btn", { hasText: "SKU Recode" })).toHaveCount(0);
 
   await page.goto("/settings");
-  await expect(page.getByRole("alert")).toHaveText("This page is restricted to Admin.");
+  await expect(page.getByRole("alert")).toContainText("Access restricted");
 
   await page.goto("/fg");
   await expect(page.getByRole("heading", { name: "Master F/G" })).toBeVisible();
@@ -119,12 +119,12 @@ test("QA cannot open the user roster", async ({ page }) => {
   const state = await mockCloud(page, "QA");
   await pushRole(page, state, "QA");
   await page.goto("/users");
-  await expect(page.getByRole("alert")).toHaveText("This page is restricted to Admin.");
+  await expect(page.getByRole("alert")).toContainText("Access restricted");
 });
 
 test("Warehouse sees the dashboard tiles", async ({ page }) => {
   const state = await mockCloud(page, "Warehouse");
   await pushRole(page, state, "Warehouse");
-  await expect(page.locator(".dash-tile")).toHaveCount(3);
+  await expect(page.locator(".dash-tile")).toHaveCount(2);
   await expect(page.getByRole("button", { name: /Browse Master F\/G/ })).toBeVisible();
 });
