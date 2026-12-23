@@ -124,12 +124,128 @@ test("marketing registers a multi-line customer PO and opens split SOs", async (
   expect(pageErrors).toEqual([]);
 });
 
-test("warehouse sees customer POs read-only", async ({ page }) => {
-  await mockCloud(page, "Warehouse");
+test("marketing imports a customer PO into a review draft and saves after editing", async ({ page }) => {
+  await mockCloud(page, "Marketing");
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.route("**/functions/v1/formula-ocr", async (route) => {
+    expect(route.request().headers()["x-ocr-kind"]).toBe("customerPo");
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{
+      ok: true, customerPo: { customer: "Marieskinlian", poNo: "PDF-PO-42", poDate: "2026-12-21", note: "From customer PDF",
+        lines: [{ productCode: "MSLSKLQ001A01", qty: 10000, uom: "pcs", deliveryDate: "2027-02-15", note: "First release" }] }, warnings: [],
+    }]) });
+  });
+  await page.goto("/customer-po");
+  await page.getByRole("button", { name: "+ Register Customer PO" }).click();
+  await expect(page.getByRole("button", { name: "Import PDF", exact: true })).toBeVisible();
+  await page.locator('.modal input[type="file"]').setInputFiles({ name: "customer-po.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 simulated upload") });
+  await expect(page.getByText("Imported from PDF - review before saving.")).toBeVisible();
+  await expect(page.getByLabel("Customer PO No")).toHaveValue("PDF-PO-42");
+  await expect(page.getByLabel("PO Date", { exact: true })).toHaveValue("2026-12-21");
+  await expect(page.getByLabel("F/G Code")).toHaveValue("MSLSKLQ001A01");
+  await expect(page.getByLabel("PO Qty (pcs)")).toHaveValue("10000");
+  await expect(page.locator(".tbl tbody")).not.toContainText("PDF-PO-42");
+  await page.getByLabel("PO Qty (pcs)").fill("9000");
+  await page.getByRole("button", { name: "Save Customer PO", exact: true }).click();
+  await expect(page.locator(".tbl tbody")).toContainText("PDF-PO-42");
+  await page.getByRole("button", { name: "View", exact: true }).first().click();
+  await expect(page.locator(".customer-po-detail")).toContainText("9000");
+  await page.getByRole("button", { name: "Open SO", exact: true }).click();
+  await expect(page.getByLabel("Order Qty (pcs)")).toHaveValue("9000");
+  expect(errors).toEqual([]);
+});
+
+test("unmatched imported products remain editable with their PDF reference", async ({ page }) => {
+  await mockCloud(page, "Marketing");
+  await page.route("**/functions/v1/formula-ocr", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+    ok: true, customerPo: { customer: "Marieskinlian", poNo: "PDF-UNKNOWN", poDate: "2026-12-21",
+      lines: [{ productCode: "CUSTOMER-ITEM-7", productName: "Customer Toner", qty: 1000, uom: "pcs", deliveryDate: "2027-02-15" }] }, warnings: [],
+  }) }));
+  await page.goto("/customer-po");
+  await page.getByRole("button", { name: "+ Register Customer PO" }).click();
+  await expect(page.getByRole("button", { name: "Import PDF", exact: true })).toBeVisible();
+  await page.locator('.modal input[type="file"]').setInputFiles({ name: "po.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF") });
+  await expect(page.locator(".import-banner")).toContainText("CUSTOMER-ITEM-7");
+  await expect(page.getByLabel("Line Note")).toHaveValue(/Customer Toner/);
+  await page.getByRole("button", { name: "Save Customer PO", exact: true }).click();
+  await expect(page.locator("#toast-root")).toContainText("select a Finish Good");
+  await page.locator(".customer-po-line .combo input").click();
+  await page.locator(".combo.open .combo-opt", { hasText: "Marieskinlian Glowing Skin Toner 100 ml" }).first().click();
+  await page.getByRole("button", { name: "Save Customer PO", exact: true }).click();
+  await expect(page.locator(".tbl tbody")).toContainText("PDF-UNKNOWN");
+});
+
+test("failed and malformed PDF imports preserve the existing editor draft", async ({ page }) => {
+  await mockCloud(page, "Marketing");
+  const responses = [{ ok: false, error: "This looks like a scanned PDF. Please provide a digitally exported PDF." }, { ok: true, customerPo: { lines: "bad" } }];
+  let next = 0;
+  await page.route("**/functions/v1/formula-ocr", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(responses[next++]) }));
+  await page.goto("/customer-po");
+  await page.getByRole("button", { name: "+ Register Customer PO" }).click();
+  await page.getByLabel("Customer PO No").fill("KEEP-MY-DRAFT");
+  await expect(page.getByRole("button", { name: "Import PDF", exact: true })).toBeVisible();
+  const upload = page.locator('.modal input[type="file"]');
+  await upload.setInputFiles({ name: "scan.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF") });
+  await expect(page.locator("#toast-root")).toContainText("scanned PDF");
+  await expect(page.getByLabel("Customer PO No")).toHaveValue("KEEP-MY-DRAFT");
+  await upload.setInputFiles({ name: "bad.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF") });
+  await expect(page.locator("#toast-root")).toContainText("invalid Customer PO data");
+  await expect(page.getByLabel("Customer PO No")).toHaveValue("KEEP-MY-DRAFT");
+});
+
+test("customer PO save waits for PDF import and linked lines cannot be reimported", async ({ page }) => {
+  await mockCloud(page, "Marketing");
+  let finish!: () => void;
+  const ready = new Promise<void>((resolve) => { finish = resolve; });
+  await page.route("**/functions/v1/formula-ocr", async (route) => {
+    await ready;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true,
+      customerPo: { customer: "Marieskinlian", poNo: "PDF-LINKED", poDate: "2026-12-21", lines: [{ productCode: "MSLSKLQ001A01", qty: 1000, uom: "pcs", deliveryDate: "2027-02-15" }] }, warnings: [],
+    }) });
+  });
+  await page.goto("/customer-po");
+  await page.getByRole("button", { name: "+ Register Customer PO" }).click();
+  await expect(page.getByRole("button", { name: "Import PDF", exact: true })).toBeVisible();
+  await page.locator('.modal input[type="file"]').setInputFiles({ name: "po.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF") });
+  await expect(page.getByRole("button", { name: "Importing PDF…", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Save Customer PO", exact: true })).toBeDisabled();
+  finish();
+  await expect(page.getByText("Imported from PDF - review before saving.")).toBeVisible();
+  await page.getByRole("button", { name: "Save Customer PO", exact: true }).click();
+  await page.getByRole("button", { name: "View", exact: true }).first().click();
+  await page.getByRole("button", { name: "Open SO", exact: true }).click();
+  await page.getByRole("button", { name: "Save Sales Order", exact: true }).click();
+  await page.locator(".modal-x").click();
+  await page.getByRole("button", { name: "Edit", exact: true }).first().click();
+  await expect(page.getByRole("button", { name: "Import PDF", exact: true })).toBeDisabled();
+});
+
+test("admin saves Customer PO webhook without changing other PDF webhooks", async ({ page }) => {
+  await mockCloud(page, "Admin");
+  let value = { formula: "https://example.test/formula", lab: "", stab: "", machine: "", customerPo: "https://example.test/customer-po" };
+  await page.route("**/rest/v1/meta_kv*", async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ value }) });
+    value = route.request().postDataJSON().value;
+    return route.fulfill({ status: 201, contentType: "application/json", body: "" });
+  });
+  await page.goto("/settings");
+  const field = page.getByLabel("Customer PO", { exact: true });
+  await expect(field).toHaveValue("https://example.test/customer-po");
+  await field.fill("https://example.test/new-customer-po");
+  await page.getByRole("button", { name: "Save webhooks", exact: true }).click();
+  await expect(page.locator("#toast-root")).toContainText("PDF import webhooks saved");
+  await page.goto("/so");
+  await page.goto("/settings");
+  await expect(field).toHaveValue("https://example.test/new-customer-po");
+  await expect(page.getByLabel("Composition (Master Formula)")).toHaveValue("https://example.test/formula");
+});
+
+test("PPIC sees customer POs read-only", async ({ page }) => {
+  await mockCloud(page, "PPIC");
   await page.goto("/customer-po");
   await expect(page.getByRole("heading", { name: "Customer PO", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "+ Register Customer PO" })).toHaveCount(0);
-  await expect(page.getByText(/Read-only for Warehouse/)).toBeVisible();
+  await expect(page.getByText(/Read-only for PPIC/)).toBeVisible();
 });
 
 test("ppic nets a confirmed order and saves PR, call-off and campaign", async ({ page }) => {

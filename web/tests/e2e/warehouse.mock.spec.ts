@@ -134,9 +134,9 @@ test("purchasing receives, QA releases, warehouse stages and dispenses", async (
   await expect(ledger).toContainText("1750");
 });
 
-test("marketing sees purchasing read-only", async ({ page }) => {
-  await mockCloud(page, "Marketing");
+test("finance sees purchasing read-only", async ({ page }) => {
+  await mockCloud(page, "Finance");
   await page.goto("/purchasing");
-  await expect(page.getByText(/Read-only for Marketing/)).toBeVisible();
+  await expect(page.getByText(/Read-only for Finance/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Create PO from selected" })).toHaveCount(0);
 });

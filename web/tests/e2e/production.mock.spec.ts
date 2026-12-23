@@ -248,9 +248,9 @@ test("netting to delivery runs through production, QA, warehouse and shipping", 
   await expect(ledger).toContainText("-1000");
 });
 
-test("marketing sees production read-only", async ({ page }) => {
-  await mockCloud(page, "Marketing");
+test("warehouse sees production read-only", async ({ page }) => {
+  await mockCloud(page, "Warehouse");
   await page.goto("/production");
-  await expect(page.getByText(/Read-only for Marketing/)).toBeVisible();
+  await expect(page.getByText(/Read-only for Warehouse/)).toBeVisible();
   await expect(page.getByRole("button", { name: "New transfer" })).toHaveCount(0);
 });

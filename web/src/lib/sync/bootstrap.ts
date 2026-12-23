@@ -49,8 +49,8 @@ export async function startCloudSync(opts: {
   const empty = cloudIsEmpty(rows);
   engine.setCloudEmpty(empty);
   const local = store.get();
-  if (empty && user.role === "Admin" && (local.fgs.length || local.materials.length || local.boms.length)) {
-    engine.markAll();
+  if (empty && (local.fgs.length || local.materials.length || local.boms.length)) {
+    if (user.role === "Admin") engine.markAll();
   } else {
     store.hydrate(mergeCloud({
       local, rows, pending: engine.pendingMarks(), auditQueue: engine.pendingAuditCount(),

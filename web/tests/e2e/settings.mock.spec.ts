@@ -137,6 +137,7 @@ test("demo pipeline builds a confirmed sales order and refuses a second load", a
 test("users roster rename, then Marketing loses the page", async ({ page }) => {
   const state = await mockCloud(page);
   await page.goto("/users");
+  await page.getByRole("tab", { name: /Staff & Email Overrides/ }).click();
   const row = page.locator(".tbl tbody tr", { hasText: "test.admin@astoriaprima.com" });
   await expect(row).toBeVisible();
 
@@ -146,7 +147,7 @@ test("users roster rename, then Marketing loses the page", async ({ page }) => {
 
   state.role = "Marketing";
   await page.goto("/users");
-  await expect(page.getByText("This page is restricted to Admin.")).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("Access restricted");
   await expect(page.locator(".nav-btn", { hasText: "Master User" })).toHaveCount(0);
 });
 
