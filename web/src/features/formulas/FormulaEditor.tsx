@@ -164,6 +164,11 @@ export function FormulaEditor({ row, isNew, onClose }: { row: Formula; isNew: bo
                 placeholder="Search customer…"
                 options={[["", "— all customers —"], ...db.customers.map((c) => [c.id, `${c.id} — ${c.name}`] as [string, string])]} />
             </Field>
+            <Field label="Formulator" hint="RND formulator responsible for this formula">
+              <ComboBox value={formula.formulatorId} onChange={(v) => setFormula({ ...formula, formulatorId: v })}
+                placeholder="Search formulator…"
+                options={[["", "— none —"], ...db.formulators.filter((f) => f.active).map((f) => [f.id, `${f.id} — ${f.name}`] as [string, string])]} />
+            </Field>
             <Field label="PDR number"><TextInput value={formula.pdrNo} onChange={(e) => setFormula({ ...formula, pdrNo: e.target.value })} /></Field>
             <Field label="Product name"><TextInput value={formula.productName} onChange={(e) => setFormula({ ...formula, productName: e.target.value })} /></Field>
             <Field label="Variant"><TextInput value={formula.variant} onChange={(e) => setFormula({ ...formula, variant: e.target.value })} /></Field>

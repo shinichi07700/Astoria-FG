@@ -14,7 +14,7 @@ import { FeedbackProvider } from "../ui/primitives";
 import { DashboardPage } from "../features/dashboard/DashboardPage";
 import { BomPage } from "../features/bom/BomPage";
 import { FgPage } from "../features/fg/FgPage";
-import { CustomersPage, SalesPage, BrandsPage, SuppliersPage } from "../features/parties/PartyPages";
+import { CustomersPage, SalesPage, BrandsPage, SuppliersPage, FormulatorsPage } from "../features/parties/PartyPages";
 import { MaterialsPage } from "../features/materials/MaterialsPage";
 import { FormulasPage } from "../features/formulas/FormulasPage";
 import { PackagingsPage } from "../features/packagings/PackagingsPage";
@@ -82,6 +82,7 @@ const PAGES: Partial<Record<NavId, () => ReactElement | null>> = {
   brands: BrandsPage,
   suppliers: SuppliersPage,
   formulas: FormulasPage,
+  formulators: FormulatorsPage,
   packagings: PackagingsPage,
   bom: BomPage,
   "customer-po": CustomerPoPage,

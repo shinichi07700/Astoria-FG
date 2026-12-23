@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyFormula } from "../../src/features/formulas/helpers";
 import {
-  mapToFormulaDraft, matchCustomer, matchMaterial, norm, num, stab,
+  mapToFormulaDraft, matchCustomer, matchFormulator, matchMaterial, norm, num, stab,
 } from "../../src/features/formulas/ocrDrafts";
 import type { OcrDb } from "../../src/features/formulas/ocrDrafts";
 import type { Formula, Material } from "../../src/lib/store/types";
@@ -29,6 +29,11 @@ const DB: OcrDb = {
     mat("PK-3001", "Pump Bottle 100 mL", "KEMAS-INT"),
   ],
   formulas: [EXISTING],
+  formulators: [
+    { id: "FRM-001", name: "Yuliyanti", active: true },
+    { id: "FRM-002", name: "Siti Daryanti", active: true },
+    { id: "FRM-003", name: "Restia Putri Ramadhan", active: true },
+  ],
 };
 
 describe("ocr draft utilities", () => {
@@ -75,6 +80,15 @@ describe("master matching cascade", () => {
     expect(matchMaterial("PK-3001", DB).code).toBe("");
     expect(matchMaterial("Mystery Powder", DB).code).toBe("");
     expect(matchMaterial("", DB).code).toBe("");
+  });
+
+  it("matches formulators by id, name and normalised name, stripping the degree suffix", () => {
+    expect(matchFormulator("Yuliyanti, S.Farm", DB).id).toBe("FRM-001");
+    expect(matchFormulator("yuliyanti", DB).id).toBe("FRM-001");
+    expect(matchFormulator("Siti  Daryanti", DB).id).toBe("FRM-002");
+    expect(matchFormulator("FRM-003", DB).id).toBe("FRM-003");
+    expect(matchFormulator("Christine Farida, S.Si", DB)).toEqual({ id: "", how: "none" });
+    expect(matchFormulator("", DB).id).toBe("");
   });
 });
 
@@ -148,5 +162,19 @@ describe("mapToFormulaDraft golden payload", () => {
     const unknown = mapToFormulaDraft({ formula: { dosageForm: "Serum" } }, DB);
     expect(unknown.draft.dosageForm).toBe("");
     expect(unknown.warnings).toContain("Dosage form 'Serum' not recognized - pick it manually");
+  });
+
+  it("links the formulator from the issued-by name, warns when unmatched, stays silent when absent", () => {
+    const hit = mapToFormulaDraft({ formula: { formulator: "Yuliyanti, S.Farm" } }, DB);
+    expect(hit.draft.formulatorId).toBe("FRM-001");
+    expect(hit.warnings.some((w) => w.includes("Formulator"))).toBe(false);
+
+    const miss = mapToFormulaDraft({ formula: { formulator: "Christine Farida, S.Si" } }, DB);
+    expect(miss.draft.formulatorId).toBe("");
+    expect(miss.warnings).toContain("Formulator 'Christine Farida, S.Si' not found in master - pick it manually");
+
+    const absent = mapToFormulaDraft({ formula: {} }, DB);
+    expect(absent.draft.formulatorId).toBe("");
+    expect(absent.warnings.some((w) => w.includes("Formulator"))).toBe(false);
   });
 });

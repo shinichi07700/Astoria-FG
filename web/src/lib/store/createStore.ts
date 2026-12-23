@@ -9,6 +9,7 @@ import {
   type DeliveryLine, type DeliveryOrder,
   type Fg, type FgReceipt, type FgTxn,
   type Formula, type FormulaLab, type FormulaMachine, type FormulaStab,
+  type Formulator,
   type InventoryLot, type InventoryTxn, type IpcCheck, type IpcRecord, type IpcType, type LineClearance, type Material,
   type Meta, type Mixer, type Packaging, type PurchaseOrder, type PurchaseReq, type Release, type RequestDoc,
   type SalesOrder, type SalesRep, type SimRecord, type Staging, type Supplier, type WoBulkPhase, type WorkOrderBulk,
@@ -235,7 +236,10 @@ export function normalizeDb(raw: Partial<Db> | null | undefined): Db {
       return { ...b, customerIds, customerId: customerIds[0] ?? "" };
     }),
     suppliers: base.suppliers ?? [],
-    formulas: base.formulas ?? [],
+    formulators: ((base.formulators ?? []) as Formulator[]).map((f) => ({
+      id: String(f.id), name: String(f.name ?? ""), active: f.active !== false,
+    })),
+    formulas: ((base.formulas ?? []) as Formula[]).map((f) => ({ ...f, formulatorId: f.formulatorId ?? "" })),
     formulaLab: base.formulaLab ?? [],
     formulaStab: base.formulaStab ?? [],
     formulaMachine: base.formulaMachine ?? [],
@@ -303,6 +307,7 @@ interface MasterMap {
   sales: SalesRep;
   brand: Brand;
   supplier: Supplier;
+  formulator: Formulator;
   formula: Formula;
   formulaLab: FormulaLab;
   formulaStab: FormulaStab;
@@ -310,7 +315,7 @@ interface MasterMap {
   packaging: Packaging;
   mixer: Mixer;
 }
-type MasterStore = "customers" | "salesReps" | "brands" | "suppliers" | "formulas"
+type MasterStore = "customers" | "salesReps" | "brands" | "suppliers" | "formulators" | "formulas"
   | "formulaLab" | "formulaStab" | "formulaMachine" | "packagings" | "mixers";
 
 const MASTER_CFG = {
@@ -318,6 +323,7 @@ const MASTER_CFG = {
   sales: { table: "m_sales", store: "salesReps", label: "Master Sales", describe: (s: SalesRep) => `${s.id} ${s.name || ""}` },
   brand: { table: "m_brand", store: "brands", label: "Master Brand", describe: (b: Brand) => `${b.id} ${b.name || ""}` },
   supplier: { table: "m_supplier", store: "suppliers", label: "Master Supplier", describe: (s: Supplier) => `${s.id} ${s.name || ""}` },
+  formulator: { table: "m_formulator", store: "formulators", label: "Master Formulator", describe: (f: Formulator) => `${f.id} ${f.name || ""}` },
   formula: { table: "m_formula", store: "formulas", label: "Master Formula Code", describe: (f: Formula) => `${f.id} kategori ${f.kategori || "-"} BJ ${f.bj || 1}` },
   formulaLab: { table: "m_formula_lab", store: "formulaLab", label: "Formula Product Specification", describe: (r: FormulaLab) => `${r.id} ${r.specs.length} spec params (${r.status || "Draft"})` },
   formulaStab: { table: "m_formula_stab", store: "formulaStab", label: "Formula Test Result", describe: (r: FormulaStab) => `${r.id} week ${r.weeksObserved || 0}/${r.weeksTotal || 0} (${r.status || "Draft"})` },
@@ -1703,6 +1709,7 @@ export function createStore(opts: {
   const salesById = (id: string) => masterById("sales", id);
   const brandById = (id: string) => masterById("brand", id);
   const supplierById = (id: string) => masterById("supplier", id);
+  const formulatorById = (id: string) => masterById("formulator", id);
   const formulaById = (id: string) => masterById("formula", id);
   const formulaLabById = (id: string) => masterById("formulaLab", id);
   const formulaStabById = (id: string) => masterById("formulaStab", id);
@@ -1743,7 +1750,7 @@ export function createStore(opts: {
     saveFG, deleteFG, reviseFG, reviseFormulaFG, revisePackagingFG, recodeFG,
     saveMaterial, deleteMaterial, saveMaster, deleteMaster, masterById,
     customerById, salesById, brandById, supplierById, formulaById, formulaLabById,
-    formulaStabById, formulaMachineById, packagingById, mixerById,
+    formulaStabById, formulaMachineById, packagingById, mixerById, formulatorById,
     saveBOM, deleteBOM,
     soById, saveSalesOrder, transitionSO, deleteSalesOrder, savePpicRun,
     customerPoById, customerPoLinesFor, sosForPoLine, poLineOpenedQty, poLineOpenQty, poLineProgress,

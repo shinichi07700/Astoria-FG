@@ -129,7 +129,7 @@ export function seed(): Db {
         id: f.ffs, kategori: APP_NAME[f.app] ?? "", dosageForm: f.form, customerId: cid, bj: 1,
         productName: f.deskripsi, lines: [], urutan: 0, phMin: "", phMax: "", viscosity: "",
         stabTk: "-", stabTkul: "-", stabT50: "-", stabTm: "-", variant: "", pdrNo: "",
-        specialHandling: [], note: "",
+        specialHandling: [], formulatorId: "", note: "",
       });
     }
     if (!seenPack[f.fps]) {
@@ -149,7 +149,7 @@ export function seed(): Db {
       expWarnDays: 90, lastExpiryAudit: "", fgStatus: {},
     },
     materials, customers, salesReps: DEFAULT_SALES_REPS.map((r) => ({ ...r })), brands, formulas, packagings, fgs, boms, mixers,
-    suppliers: [], formulaLab: [], formulaStab: [], formulaMachine: [],
+    suppliers: [], formulators: [], formulaLab: [], formulaStab: [], formulaMachine: [],
     customerPos: [], customerPoLines: [],
     salesOrders: [], purchaseReqs: [], calloffs: [], workOrdersBulk: [],
     purchaseOrders: [], inventoryLots: [], inventoryTxns: [], stagings: [],

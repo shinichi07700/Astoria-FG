@@ -64,6 +64,7 @@ function formulaRow(f: Row): Row {
     stab_tm: str(f.stabTm) || "-", note: str(f.note), lines: arr(f.lines),
     product_name: str(f.productName), variant: str(f.variant), pdr_no: str(f.pdrNo),
     special_handling: arr(f.specialHandling), dosage_form: str(f.dosageForm),
+    formulator_id: nullable(f.formulatorId),
   };
 }
 function formulaFrom(r: Row): Row {
@@ -73,7 +74,7 @@ function formulaFrom(r: Row): Row {
     viscosity: str(r.viscosity), stabTk: str(r.stab_tk), stabTkul: str(r.stab_tkul),
     stabT50: str(r.stab_t50), stabTm: str(r.stab_tm), productName: str(r.product_name),
     variant: str(r.variant), pdrNo: str(r.pdr_no), specialHandling: arr(r.special_handling),
-    dosageForm: str(r.dosage_form), note: str(r.note), lines: arr(r.lines),
+    dosageForm: str(r.dosage_form), formulatorId: str(r.formulator_id), note: str(r.note), lines: arr(r.lines),
   };
 }
 function labRow(r: Row): Row {
@@ -523,6 +524,9 @@ export const TABLES: StoreTable[] = [
   { name: "m_customer", pk: "id", key: "id", store: "customers",
     toRow: (r) => ({ id: r.id, name: str(r.name), address: str(r.address), pic: str(r.pic), contact: str(r.contact), email: str(r.email), sales: str(r.sales), sales_ids: arr(r.salesIds), terms: str(r.terms) }),
     fromRow: (r) => ({ id: r.id, name: r.name, address: r.address, pic: r.pic, contact: r.contact, email: str(r.email), sales: str(r.sales), salesIds: arr<string>(r.sales_ids).map(String), terms: r.terms }) },
+  { name: "m_formulator", pk: "id", key: "id", store: "formulators",
+    toRow: (r) => ({ id: r.id, name: str(r.name), active: r.active !== false }),
+    fromRow: (r) => ({ id: r.id, name: str(r.name), active: r.active !== false }) },
   { name: "m_formula", pk: "id", key: "id", store: "formulas", toRow: (r) => formulaRow(r), fromRow: formulaFrom },
   { name: "m_formula_lab", pk: "id", key: "id", store: "formulaLab", toRow: (r) => labRow(r), fromRow: labFrom },
   { name: "m_formula_stab", pk: "id", key: "id", store: "formulaStab", toRow: (r) => stabRow(r), fromRow: stabFrom },

@@ -37,6 +37,7 @@ window.RBAC = (function () {
     sales: ["Marketing"],
     brands: ["Marketing"],
     suppliers: ["Purchasing"],
+    formulators: ["RND Formula"],
     formulas: ["RND Formula"],
     packagings: ["RND Kemas"],
     mixers: ["PPIC", "Production"]
@@ -197,7 +198,7 @@ window.RBAC = (function () {
      Admin sees everything. The keys match the entity strings used in
      Store.audit() calls across the codebase. */
   var DASH_ENTITIES = {
-    "RND Formula":  ["Master F/G", "Master Formula Code", "Bill of Material",
+    "RND Formula":  ["Master F/G", "Master Formula Code", "Master Formulator", "Bill of Material",
                      "Formula Product Specification", "Formula Test Result", "Formula Machine Setup"],
     "RND Kemas":    ["Master F/G", "Master Packaging Code", "Bill of Material"],
     "Regulatory":   ["Master F/G"],

@@ -25,3 +25,12 @@ export function nextCustomerCode(existingIds: string[]): string {
   }
   return `CUST-${String(max + 1).padStart(3, "0")}`;
 }
+
+export function nextFormulatorCode(existingIds: string[]): string {
+  let max = 0;
+  for (const id of existingIds) {
+    const m = /^FRM-(\d+)$/.exec(String(id).trim());
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return `FRM-${String(max + 1).padStart(3, "0")}`;
+}

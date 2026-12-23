@@ -66,6 +66,7 @@ export interface Material {
 
 export interface Customer { id: string; name: string; address: string; pic: string; contact: string; email: string; sales: string; salesIds: string[]; terms: string }
 export interface SalesRep { id: string; name: string; active: boolean }
+export interface Formulator { id: string; name: string; active: boolean }
 export interface Brand { id: string; name: string; customerId: string; customerIds: string[] }
 export interface Supplier { id: string; name: string; address: string; pic: string; contact: string; terms: string; category: string }
 
@@ -90,6 +91,7 @@ export interface Formula {
   pdrNo: string;
   specialHandling: SpecialHandlingRow[];
   dosageForm: string;
+  formulatorId: string;
   note: string;
   lines: FormulaLine[];
 }
@@ -602,6 +604,7 @@ export interface Db {
   salesReps: SalesRep[];
   brands: Brand[];
   suppliers: Supplier[];
+  formulators: Formulator[];
   formulas: Formula[];
   formulaLab: FormulaLab[];
   formulaStab: FormulaStab[];

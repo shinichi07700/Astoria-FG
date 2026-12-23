@@ -6,7 +6,7 @@ import { normalizeDb } from "../../src/lib/store/createStore";
 describe("sync tables", () => {
   it("registers the master, demand, inbound and execution tables in push order", () => {
     expect(TABLES.map((t) => t.name)).toEqual([
-      "m_supplier", "m_brand", "fg_master", "materials", "m_sales", "m_customer", "m_formula",
+      "m_supplier", "m_brand", "fg_master", "materials", "m_sales", "m_customer", "m_formulator", "m_formula",
       "m_formula_lab", "m_formula_stab", "m_formula_machine", "m_packaging", "m_mixer", "boms",
       "t_customer_po", "t_customer_po_line",
       "t_sales_order", "t_purchase_req", "t_calloff", "t_work_order_bulk",

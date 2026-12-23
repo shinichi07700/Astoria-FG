@@ -13,7 +13,7 @@ export interface DraftResult<T> {
 }
 
 export type OcrDb = Partial<Pick<
-  Db, "customers" | "materials" | "formulas" | "formulaLab" | "formulaStab" | "formulaMachine" | "mixers"
+  Db, "customers" | "materials" | "formulas" | "formulaLab" | "formulaStab" | "formulaMachine" | "mixers" | "formulators"
 >>;
 
 const STAB_CONDS = ["TK", "TKUL", "T50", "TM"];
@@ -89,6 +89,24 @@ function matchFormula(raw: unknown, db: OcrDb): Formula | null {
   return (s && db.formulas ? db.formulas.find((f) => f.id === s) ?? null : null);
 }
 
+/* The FFS prints the formulator as "Issued by (Dibuat oleh) : Name, S.Farm".
+   The degree suffix after the comma is not part of the master name, so drop it
+   before matching; an unmatched name becomes a warning + manual pick. */
+export function matchFormulator(raw: unknown, db: OcrDb): { id: string; how: string } {
+  const s = str(raw);
+  if (!s || !db.formulators) return { id: "", how: "none" };
+  const byId = db.formulators.find((f) => f.id === s);
+  if (byId) return { id: byId.id, how: "id" };
+  const name = s.split(",")[0].trim();
+  const lower = name.toLowerCase();
+  const byName = db.formulators.find((f) => String(f.name || "").trim().toLowerCase() === lower);
+  if (byName) return { id: byName.id, how: "name" };
+  const n = norm(name);
+  const byNorm = db.formulators.find((f) => norm(f.name) === n);
+  if (byNorm) return { id: byNorm.id, how: "norm" };
+  return { id: "", how: "none" };
+}
+
 /* The doc "Kode" is the Formula Code. Prompts may emit it as formulaCode,
    kodeFormula, ffs or code - accept any so the user's n8n naming never breaks import. */
 function codeOf(f: Loose): string {
@@ -132,6 +150,7 @@ export function mapToFormulaDraft(payload: unknown, db: OcrDb): DraftResult<Form
     kategori: str(f.kategori),
     dosageForm: parseDosageForm(rawDosage, warnings),
     customerId: "", urutan: 0,
+    formulatorId: "",
     bj: 1, phMin: "", phMax: "",
     viscosity: "", stabTk: "-", stabTkul: "-", stabT50: "-", stabTm: "-",
     productName: str(f.productName),
@@ -151,6 +170,12 @@ export function mapToFormulaDraft(payload: unknown, db: OcrDb): DraftResult<Form
     warnings.push(rawCust
       ? "Customer '" + rawCust + "' not found in master - pick it manually"
       : "Customer not found in the document - pick it manually");
+  }
+  const rawFormulator = str(f.formulator ?? f.dibuatOleh ?? f.formulatorName);
+  const mf = matchFormulator(rawFormulator, db);
+  draft.formulatorId = mf.id;
+  if (rawFormulator && !mf.id) {
+    warnings.push("Formulator '" + rawFormulator + "' not found in master - pick it manually");
   }
   arr(f.lines).forEach((raw, i) => {
     const ln = rec(raw);

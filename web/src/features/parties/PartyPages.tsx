@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Brand, Customer, SalesRep, Supplier } from "../../lib/store/types";
+import type { Brand, Customer, Formulator, SalesRep, Supplier } from "../../lib/store/types";
 import { useDb, useRbac, useStore } from "../../store/StoreProvider";
 import {
   Btn, Card, CheckRow, Chip, DataTable, Field, Modal, PageHead, Select, Tag, TextInput,
@@ -9,7 +9,7 @@ import { MATERIAL_TABS, ORIGIN_OPTIONS, categoryFor, categoryOptionsFor, default
 import { joinSalesNames, nextSalesCode, salesDisplay, sortSalesIds } from "../../lib/salesOptions";
 import { brandCustomerIds, brandsForCustomer } from "../../lib/brandOptions";
 import { deriveBrandCode, explainBrandCode, reviewBrandCode } from "../../lib/brandCode";
-import { nextCustomerCode, nextSupplierCode, partyError } from "./validate";
+import { nextCustomerCode, nextFormulatorCode, nextSupplierCode, partyError } from "./validate";
 
 function actionButtons(can: boolean, onEdit: () => void, onDelete: () => void) {
   return can ? (
@@ -211,6 +211,79 @@ export function SalesPage() {
             <Field label="Sales name"><TextInput value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field>
             <Field label="Status">
               <CheckRow label="Active — available for new customer selection" checked={draft.active !== false}
+                onChange={(active) => setDraft({ ...draft, active })} />
+            </Field>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+/* ---------- formulators ---------- */
+const emptyFormulator = (id = ""): Formulator => ({ id, name: "", active: true });
+
+export function FormulatorsPage() {
+  const db = useDb();
+  const store = useStore();
+  const rbac = useRbac();
+  const toast = useToast();
+  const can = rbac.canEditMaster("formulators");
+  const [draft, setDraft] = useState<Formulator | null>(null);
+  const [originalId, setOriginalId] = useState<string | null>(null);
+  const sorted = db.formulators.slice().sort((a, b) => a.id.localeCompare(b.id));
+  const formulaCount = (id: string) => db.formulas.filter((f) => f.formulatorId === id).length;
+
+  const cols: Col<Formulator>[] = [
+    { label: "Code", render: (f) => f.id },
+    { label: "Formulator name", render: (f) => f.name },
+    { label: "Status", render: (f) => f.active !== false ? <Tag>Active</Tag> : <span className="hint">Inactive</span> },
+    { label: "Formulas", cls: "num", render: (f) => String(formulaCount(f.id)) },
+    {
+      label: "Actions",
+      render: (f) => can ? (
+        <div className="btn-row">
+          <Btn onClick={() => { setDraft({ ...f, active: f.active !== false }); setOriginalId(f.id); }}>Edit</Btn>
+          <Btn onClick={() => toggleActive(f)}>{f.active !== false ? "Deactivate" : "Activate"}</Btn>
+        </div>
+      ) : <span className="hint">Read only</span>,
+    },
+  ];
+
+  function toggleActive(f: Formulator) {
+    const active = f.active === false;
+    store.saveMaster("formulator", { ...f, active }, false, f.id);
+    toast(active ? "Formulator activated" : "Formulator deactivated", "ok");
+  }
+
+  function save() {
+    if (!draft) return;
+    const err = partyError(draft, db.formulators, originalId === null);
+    if (err) return toast(err, "err");
+    const name = draft.name.trim();
+    if (db.formulators.some((f) => f.id !== originalId && f.name.trim().toLowerCase() === name.toLowerCase())) {
+      return toast("Formulator name already exists", "err");
+    }
+    store.saveMaster("formulator", { ...draft, id: draft.id.trim(), name, active: draft.active !== false }, originalId === null, originalId);
+    setDraft(null); setOriginalId(null); toast("Formulator saved", "ok");
+  }
+
+  return (
+    <>
+      <PageHead title="Master Formulator" sub={`${db.formulators.length} formulators`}
+        actions={can ? <Btn variant="primary" onClick={() => { setDraft(emptyFormulator(nextFormulatorCode(db.formulators.map((f) => f.id)))); setOriginalId(null); }}>New formulator</Btn> : undefined} />
+      <Card title="Formulators" tight>
+        <DataTable cols={cols} rows={sorted} getKey={(f) => f.id} emptyText="No formulators yet." />
+      </Card>
+      {draft && (
+        <Modal title={originalId ? `Edit ${originalId}` : "New formulator"} onClose={() => setDraft(null)} actions={[{ label: "Save", cls: "primary", onClick: save }]}>
+          <div className="form-grid">
+            <Field label="Formulator code" hint={originalId === null ? "Generated automatically" : "Linked by code to formulas"}>
+              <TextInput value={draft.id} disabled readOnly />
+            </Field>
+            <Field label="Formulator name"><TextInput value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></Field>
+            <Field label="Status">
+              <CheckRow label="Active — available for new formula selection" checked={draft.active !== false}
                 onChange={(active) => setDraft({ ...draft, active })} />
             </Field>
           </div>

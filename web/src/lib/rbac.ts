@@ -23,6 +23,7 @@ export const MASTER_EDITORS = {
   sales: ["Marketing"],
   brands: ["Marketing"],
   suppliers: ["Purchasing"],
+  formulators: ["RND Formula"],
   formulas: ["RND Formula"],
   packagings: ["RND Kemas"],
   mixers: ["PPIC", "Production"],
@@ -126,7 +127,7 @@ export type StateKey = keyof typeof STATES_RAW;
 export const STATES: Record<StateKey, StateDef> = STATES_RAW;
 
 export const DASH_ENTITIES: Record<string, readonly string[]> = {
-  "RND Formula":  ["Master F/G", "Master Formula Code", "Bill of Material",
+  "RND Formula":  ["Master F/G", "Master Formula Code", "Master Formulator", "Bill of Material",
                    "Formula Product Specification", "Formula Test Result", "Formula Machine Setup"],
   "RND Kemas":    ["Master F/G", "Master Packaging Code", "Bill of Material"],
   "Regulatory":   ["Master F/G"],

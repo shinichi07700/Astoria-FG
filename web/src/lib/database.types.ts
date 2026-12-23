@@ -355,6 +355,7 @@ export type Database = {
           bj: number
           customer_id: string | null
           dosage_form: string
+          formulator_id: string | null
           id: string
           kategori: string
           lines: NonNullable<Json>
@@ -378,6 +379,7 @@ export type Database = {
           bj?: number
           customer_id?: string | null
           dosage_form?: string
+          formulator_id?: string | null
           id: string
           kategori?: string
           lines?: NonNullable<Json>
@@ -400,6 +402,7 @@ export type Database = {
           bj?: number
           customer_id?: string | null
           dosage_form?: string
+          formulator_id?: string | null
           id?: string
           kategori?: string
           lines?: NonNullable<Json>
@@ -587,6 +590,28 @@ export type Database = {
           updated?: string
           weeks_observed?: number
           weeks_total?: number
+        }
+        Relationships: []
+      }
+      m_formulator: {
+        Row: {
+          active: boolean
+          id: string
+          name: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          id: string
+          name?: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          id?: string
+          name?: string
+          updated_at?: string
         }
         Relationships: []
       }
