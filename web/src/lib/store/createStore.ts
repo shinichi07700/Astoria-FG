@@ -668,7 +668,7 @@ export function createStore(opts: {
   function saveCustomerPo(
     rec: CustomerPo, lines: CustomerPoLine[], isNew: boolean,
   ): { po: CustomerPo } | { error: string } {
-    if (!createRbac(db.meta.user.role).canEditSO()) return { error: "Only Marketing or Admin may edit customer POs" };
+    if (!createRbac(db.meta.user.role).canEditCustomerPo()) return { error: "Only Marketing or Admin may edit customer POs" };
     const previous = customerPoById(rec.id);
     if (previous && poHasSos(rec.id) && previous.customerId !== rec.customerId) {
       return { error: "This PO already has sales orders - its customer cannot change" };
@@ -719,7 +719,7 @@ export function createStore(opts: {
     return { po };
   }
   function cancelCustomerPo(id: string): string | null {
-    if (!createRbac(db.meta.user.role).canEditSO()) return "Only Marketing or Admin may edit customer POs";
+    if (!createRbac(db.meta.user.role).canEditCustomerPo()) return "Only Marketing or Admin may edit customer POs";
     const po = customerPoById(id);
     if (!po) return "Customer PO not found";
     if (poHasSos(id)) return "This PO already has sales orders - it cannot be cancelled";
@@ -730,7 +730,7 @@ export function createStore(opts: {
     return null;
   }
   function deleteCustomerPo(id: string): string | null {
-    if (!createRbac(db.meta.user.role).canEditSO()) return "Only Marketing or Admin may edit customer POs";
+    if (!createRbac(db.meta.user.role).canEditCustomerPo()) return "Only Marketing or Admin may edit customer POs";
     const po = customerPoById(id);
     if (!po) return "Customer PO not found";
     if (poHasSos(id)) return "This PO already has sales orders - it cannot be deleted";

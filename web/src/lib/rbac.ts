@@ -175,7 +175,7 @@ export function canonicalEntity(entity: string): string {
 }
 
 const TRANSITION_PERMS: Record<string, readonly PermKey[]> = {
-  "salesOrder:Draft->Confirmed": ["so"],
+  "salesOrder:Draft->Confirmed": ["customer-po"],
   "salesOrder:Confirmed->Closed": ["ppic", "logistics"],
   "purchaseReq:Open->Ordered": ["purchasing"],
   "purchaseReq:Open->Cancelled": ["ppic", "purchasing"],
