@@ -167,9 +167,6 @@ export function MaterialsPage() {
             <Field label="Remark">
               <TextInput value={draft.remark} onChange={(e) => setDraft({ ...draft, remark: e.target.value })} />
             </Field>
-            <Field label="On-hand quantity">
-              <TextInput type="number" value={draft.stockQty} onChange={(e) => setDraft({ ...draft, stockQty: Number(e.target.value) })} />
-            </Field>
             <Field label="Stocked at warehouse">
               <CheckRow label="Track this item in stock" checked={draft.stocked} onChange={(v) => setDraft({ ...draft, stocked: v })} />
             </Field>
