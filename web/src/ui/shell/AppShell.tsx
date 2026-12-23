@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { canOpenNav, NAV, type NavId } from "./nav";
+import type { PermMap } from "../../lib/permissions";
 import { SyncChip } from "../../store/StoreProvider";
 import { AccountChip, SignOutButton } from "../../features/auth/AccountModal";
 import { Logo } from "../Logo";
@@ -7,11 +8,12 @@ import "./shell.css";
 
 export function AppShell(props: {
   role: string;
+  perms?: PermMap;
   current: NavId;
   onNavigate: (id: NavId) => void;
   children: ReactNode;
 }) {
-  const items = NAV.filter((n) => canOpenNav(n.id, props.role));
+  const items = NAV.filter((n) => canOpenNav(n.id, props.role, props.perms));
   let lastGroup = "";
   return (
     <div className="shell">

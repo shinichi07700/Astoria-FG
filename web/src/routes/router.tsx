@@ -64,6 +64,7 @@ function ShellRoute() {
     <CloudStoreProvider user={{ name: session.user.email, email: session.user.email, role: session.role }}>
       <AppShell
         role={session.role}
+        perms={session.perms}
         current={current}
         onNavigate={(id) => navigate({ to: `/${id}` })}
       >
@@ -103,10 +104,22 @@ const PAGES: Partial<Record<NavId, () => ReactElement | null>> = {
 
 function Page() {
   const session = useSession();
+  const navigate = useNavigate();
   const current = useCurrentPage();
   const item = NAV.find((n) => n.id === current);
-  if (session.state === "signedIn" && !canOpenRoute(current, session.role)) {
-    return <p role="alert">This page is restricted to Admin.</p>;
+  if (session.state === "signedIn" && !canOpenRoute(current, session.role, session.perms)) {
+    return (
+      <div role="alert" className="card" style={{ maxWidth: 520, margin: "32px auto", padding: 24 }}>
+        <h2 style={{ marginTop: 0 }}>Access restricted</h2>
+        <p className="muted">
+          Your account ({session.role}) does not have permission to view <b>{item?.label ?? current}</b>.
+          Ask an Admin to enable it in Master User &amp; Access.
+        </p>
+        <button type="button" className="btn btn-primary" onClick={() => navigate({ to: "/dashboard" })}>
+          Back to Dashboard
+        </button>
+      </div>
+    );
   }
   const Comp = PAGES[current];
   if (Comp) return <Comp />;

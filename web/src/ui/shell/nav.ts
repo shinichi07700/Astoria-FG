@@ -1,3 +1,5 @@
+import { canOpenNavWithPerms, defaultPermsForRole, type PermMap } from "../../lib/permissions";
+
 export const NAV = [
   { id: "dashboard", label: "Dashboard", group: "Overview" },
   { id: "fg", label: "Master F/G", group: "Master Data" },
@@ -29,7 +31,6 @@ export const NAV = [
 export type NavItem = (typeof NAV)[number];
 export type NavId = NavItem["id"];
 
-export function canOpenNav(id: NavId, role: string): boolean {
-  if (id === "settings" || id === "users" || id === "recode") return role === "Admin";
-  return true;
+export function canOpenNav(id: NavId, role: string, perms?: PermMap): boolean {
+  return canOpenNavWithPerms(id, role, perms ?? defaultPermsForRole(role));
 }

@@ -3,12 +3,21 @@ import {
 } from "react";
 import { getSupabase } from "../../lib/supabase";
 import { loadProfile, signOut } from "../../lib/auth";
+import { defaultPermsForRole, loadMyPermissions, type PermMap } from "../../lib/permissions";
 import { useIdleSession } from "../../lib/useIdleSession";
+
+type SignedInState = {
+  state: "signedIn";
+  user: { id: string; email: string };
+  role: string;
+  pwTemp: boolean;
+  perms: PermMap;
+};
 
 type SessionState =
   | { state: "loading" }
   | { state: "signedOut" }
-  | { state: "signedIn"; user: { id: string; email: string }; role: string; pwTemp: boolean };
+  | SignedInState;
 
 export interface SessionOps {
   reload(): Promise<void>;
@@ -21,19 +30,26 @@ const OpsContext = createContext<SessionOps>({
   reload: async () => {}, recovery: false, clearRecovery: () => {},
 });
 
+async function loadUserSession(user: { id: string; email?: string }): Promise<SignedInState> {
+  const profile = await loadProfile(user.id);
+  const role = profile?.role ?? "PPIC";
+  const perms = await loadMyPermissions(user.id, role).catch(() => defaultPermsForRole(role));
+  return {
+    state: "signedIn",
+    user: { id: user.id, email: user.email ?? "" },
+    role,
+    pwTemp: profile?.pwTemp ?? false,
+    perms,
+  };
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<SessionState>({ state: "loading" });
   const [recovery, setRecovery] = useState(false);
 
   const applyUser = useCallback(async (user: { id: string; email?: string }) => {
     try {
-      const profile = await loadProfile(user.id);
-      setSession({
-        state: "signedIn",
-        user: { id: user.id, email: user.email ?? "" },
-        role: profile?.role ?? "PPIC",
-        pwTemp: profile?.pwTemp ?? false,
-      });
+      setSession(await loadUserSession(user));
     } catch {
       setSession({ state: "signedOut" });
     }
@@ -53,14 +69,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const user = data.session?.user;
       if (!user) return setSession({ state: "signedOut" });
       try {
-        const profile = await loadProfile(user.id);
-        if (!alive) return;
-        setSession({
-          state: "signedIn",
-          user: { id: user.id, email: user.email ?? "" },
-          role: profile?.role ?? "PPIC",
-          pwTemp: profile?.pwTemp ?? false,
-        });
+        const next = await loadUserSession(user);
+        if (alive) setSession(next);
       } catch {
         if (alive) setSession({ state: "signedOut" });
       }
@@ -72,14 +82,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setSession({ state: "signedOut" });
         return;
       }
-      const profile = await loadProfile(s.user.id).catch(() => null);
-      if (!alive) return;
-      setSession({
-        state: "signedIn",
+      const next = await loadUserSession(s.user).catch(async () => ({
+        state: "signedIn" as const,
         user: { id: s.user.id, email: s.user.email ?? "" },
-        role: profile?.role ?? "PPIC",
-        pwTemp: profile?.pwTemp ?? false,
-      });
+        role: "PPIC",
+        pwTemp: false,
+        perms: defaultPermsForRole("PPIC"),
+      }));
+      if (alive) setSession(next);
     });
     return () => {
       alive = false;

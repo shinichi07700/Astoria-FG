@@ -88,7 +88,8 @@ export function useOptionalDb(): Db | null {
 export function useRbac(): ReturnType<typeof createRbac> {
   const session = useSession();
   const role = session.state === "signedIn" ? session.role : "PPIC";
-  return useMemo(() => createRbac(role), [role]);
+  const perms = session.state === "signedIn" ? session.perms : undefined;
+  return useMemo(() => createRbac(role, perms), [role, perms]);
 }
 
 export function useSyncStatus(): SyncStatus {

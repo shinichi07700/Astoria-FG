@@ -1,5 +1,6 @@
 import { getSupabase } from "./supabase";
 import { canOpenNav, type NavId } from "../ui/shell/nav";
+import type { PermMap } from "./permissions";
 
 export interface ProfileRow {
   id: string;
@@ -54,8 +55,8 @@ export function routerBasepath(baseUrl: string): string {
   return trimmed === "" ? "/" : trimmed;
 }
 
-export function canOpenRoute(id: NavId, role: string): boolean {
-  return canOpenNav(id, role);
+export function canOpenRoute(id: NavId, role: string, perms?: PermMap): boolean {
+  return canOpenNav(id, role, perms);
 }
 
 export async function signIn(email: string, password: string) {
