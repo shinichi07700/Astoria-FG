@@ -21,7 +21,7 @@ export function CustomerPoPage() {
   const toast = useToast();
   const confirm = useConfirm();
   const navigate = useNavigate();
-  const canEdit = rbac.canEditSO();
+  const canEdit = rbac.canEditCustomerPo();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
   const [editing, setEditing] = useState<CustomerPo | null>(null);

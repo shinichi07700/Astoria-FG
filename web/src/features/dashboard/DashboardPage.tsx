@@ -154,13 +154,17 @@ export function DashboardPage() {
       </section>
 
       <div className="dash-tiles">
-        {rbac.canEditFG() ? (
+        {rbac.canView("fg") && (rbac.canEditFG() ? (
           <Tile glyph="+" label="New F/G SKU" sub="formula + kemas + regulatory fields" onClick={go("fg")} />
         ) : (
           <Tile glyph="≡" label="Browse Master F/G" sub="view the SKU list & copy codes" onClick={go("fg")} />
+        ))}
+        {rbac.canView("bom") && (
+          <Tile glyph="≡" label="Build a BOM" sub="complete formula & kemas material list" onClick={go("bom")} />
         )}
-        <Tile glyph="≡" label="Build a BOM" sub="complete formula & kemas material list" onClick={go("bom")} />
-        <Tile glyph="→" label="Simulate an order" sub="explode BOM into MR / PR" onClick={go("sim")} />
+        {rbac.canView("sim") && (
+          <Tile glyph="→" label="Simulate an order" sub="explode BOM into MR / PR" onClick={go("sim")} />
+        )}
       </div>
 
       <div className="dash-grid">

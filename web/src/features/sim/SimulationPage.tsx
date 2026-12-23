@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Engine, type ExplodedLine } from "../../lib/engine";
 import type { Bom, Fg, RequestDoc, SimRecord } from "../../lib/store/types";
-import { useDb, useStore } from "../../store/StoreProvider";
+import { useDb, useRbac, useStore } from "../../store/StoreProvider";
 import { Btn, Card, DataTable, Field, PageHead, Select, Tag, TextInput, useConfirm, useToast, type Col } from "../../ui/primitives";
 import { printSimulation } from "./print";
 
@@ -17,6 +17,8 @@ interface SimResult {
 export function SimulationPage() {
   const db = useDb();
   const store = useStore();
+  const rbac = useRbac();
+  const canWrite = rbac.canWrite("sim");
   const toast = useToast();
   const navigate = useNavigate();
   const withBom = db.fgs.filter((f) => store.bomByFg(f.id));
@@ -100,13 +102,13 @@ export function SimulationPage() {
           </Field>
         </div>
       </Card>
-      {result && <SimulationResult result={result} onGenerate={() => generateDocs(result)} onPrint={() => printSimulation(simRecordFrom(result), db)} />}
-      <SimulationHistory sims={db.sims} db={db} />
+      {result && <SimulationResult result={result} canWrite={canWrite} onGenerate={() => generateDocs(result)} onPrint={() => printSimulation(simRecordFrom(result), db)} />}
+      <SimulationHistory sims={db.sims} db={db} canWrite={canWrite} />
     </>
   );
 }
 
-function SimulationResult(props: { result: SimResult; onGenerate(): void; onPrint(): void }) {
+function SimulationResult(props: { result: SimResult; canWrite: boolean; onGenerate(): void; onPrint(): void }) {
   const r = props.result;
   const e = r.explosion;
   const cols: Col<ExplodedLine>[] = [
@@ -132,7 +134,7 @@ function SimulationResult(props: { result: SimResult; onGenerate(): void; onPrin
       hint="gross requirement = qty/unit x order qty x (1 + loss%)" tight
       actions={
         <>
-          <Btn variant="primary" onClick={props.onGenerate}>Generate MR & PR</Btn>
+          {props.canWrite && <Btn variant="primary" onClick={props.onGenerate}>Generate MR & PR</Btn>}
           <Btn onClick={props.onPrint}>Print plan</Btn>
         </>
       }>
@@ -148,7 +150,7 @@ function SimulationResult(props: { result: SimResult; onGenerate(): void; onPrin
   );
 }
 
-function SimulationHistory(props: { sims: SimRecord[]; db: ReturnType<typeof useDb> }) {
+function SimulationHistory(props: { sims: SimRecord[]; db: ReturnType<typeof useDb>; canWrite: boolean }) {
   const store = useStore();
   const confirm = useConfirm();
   const toast = useToast();
@@ -165,10 +167,10 @@ function SimulationHistory(props: { sims: SimRecord[]; db: ReturnType<typeof use
       render: (r) => (
         <div className="btn-row">
           <Btn onClick={() => printSimulation(r, props.db)}>Print plan</Btn>
-          <Btn variant="danger" onClick={() =>
+          {props.canWrite && <Btn variant="danger" onClick={() =>
             confirm(`Delete simulation ${r.noSim}? Generated MR/PR documents are kept.`, () => {
               store.deleteSim(r.id); toast("Simulation deleted", "ok");
-            }, "Yes, delete")}>Delete</Btn>
+            }, "Yes, delete")}>Delete</Btn>}
         </div>
       ),
     },

@@ -30,7 +30,7 @@ export function BomPage() {
   const rbac = useRbac();
   const toast = useToast();
   const confirm = useConfirm();
-  const can = rbac.isAdmin() || rbac.canPlan() || rbac.canEditMaster("formulas");
+  const can = rbac.canWrite("bom");
   const [editor, setEditor] = useState<{ row: Bom; isNew: boolean } | null>(null);
   const rows = db.boms.slice().sort((a, b) => b.noBom.localeCompare(a.noBom));
   const fgOf = (bom: Bom) => db.fgs.find((f) => f.id === bom.fgId);

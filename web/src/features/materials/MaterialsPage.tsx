@@ -6,13 +6,14 @@ import {
   useConfirm, useToast, type Col,
 } from "../../ui/primitives";
 import {
-  MATERIAL_TABS, ORIGIN_OPTIONS, UOM_OPTIONS, categoryFor, categoryOptionsFor, defaultCategoryForTab,
+  MATERIAL_TABS, ORIGIN_OPTIONS, UOM_OPTIONS, categoryFor, defaultCategoryForTab,
   defaultUnitForCategory, materialCategoryLabel, materialTabFor, originForCategory,
   type MaterialOrigin, type MaterialTabId,
 } from "../../lib/categories";
 import {
   APPEARANCE_OPTIONS, parseAppearance, sediaanOptionsFor, toggleAppearance,
 } from "../../lib/materialOptions";
+import { pickActiveMaterialTab, writableCategoryOptions } from "./access";
 
 const emptyMaterial = (category: string): Material => ({
   code: "", name: "", category, unit: defaultUnitForCategory(category), stockQty: 0, stocked: true,
@@ -26,7 +27,6 @@ export function MaterialsPage() {
   const rbac = useRbac();
   const toast = useToast();
   const confirm = useConfirm();
-  const can = rbac.canEditMaster("suppliers");
   const [q, setQ] = useState("");
   const [tab, setTab] = useState<MaterialTabId>("rm");
   const [draft, setDraft] = useState<Material | null>(null);
@@ -34,21 +34,26 @@ export function MaterialsPage() {
   const supplierOpts: [string, string][] = db.suppliers.map((s) => [s.id, `${s.id} — ${s.name}`]);
 
   const needle = q.trim().toLowerCase();
+  const visibleIds = rbac.visibleMaterialTabs();
   const tabs: { id: MaterialTabId; label: string }[] = [
-    ...MATERIAL_TABS,
-    ...(db.materials.some((m) => materialTabFor(m.category) === "other") ? [{ id: "other" as const, label: "Other" }] : []),
+    ...MATERIAL_TABS.filter((t) => visibleIds.includes(t.id)),
+    ...(visibleIds.length > 0 && db.materials.some((m) => materialTabFor(m.category) === "other")
+      ? [{ id: "other" as const, label: "Other" }] : []),
   ];
+  const activeTab = pickActiveMaterialTab(tab, tabs.map((t) => t.id));
+  const can = rbac.canWriteMaterialTab(activeTab);
   const countFor = (id: MaterialTabId) => db.materials.filter((m) => materialTabFor(m.category) === id).length;
-  const activeTabLabel = tabs.find((t) => t.id === tab)?.label ?? "Material";
+  const visibleTotal = tabs.reduce((n, t) => n + countFor(t.id), 0);
+  const activeTabLabel = tabs.find((t) => t.id === activeTab)?.label ?? "Material";
   const rows = db.materials.filter((m) =>
-    materialTabFor(m.category) === tab
+    materialTabFor(m.category) === activeTab
     && (!needle || m.code.toLowerCase().includes(needle) || m.name.toLowerCase().includes(needle)),
   ).slice().sort((a, b) => a.code.localeCompare(b.code));
 
   const cols: Col<Material>[] = [
     { label: "Code", render: (m) => m.code },
     { label: "Description", render: (m) => m.name },
-    ...(tab === "premix" || tab === "sfg" || tab === "aux" ? [] : [
+    ...(activeTab === "premix" || activeTab === "sfg" || activeTab === "aux" ? [] : [
       { label: "Category", render: (m: Material) => <Tag>{materialCategoryLabel(m.category)}</Tag> },
     ]),
     { label: "Sediaan", render: (m) => m.sediaan || "—" },
@@ -93,6 +98,9 @@ export function MaterialsPage() {
 
   function save() {
     if (!draft) return;
+    if (!rbac.canWriteMaterialTab(materialTabFor(draft.category))) {
+      return toast("You do not have write permission for this material category", "err");
+    }
     if (!draft.code.trim() || !draft.name.trim()) return toast("Item code and description are required", "err");
     if (!draft.unit) return toast("Unit of measure is required", "err");
     if (originalCode === null && db.materials.some((m) => m.code === draft.code.trim())) return toast("Item code already exists", "err");
@@ -110,13 +118,17 @@ export function MaterialsPage() {
     setDraft(null); setOriginalCode(null); toast("Material saved", "ok");
   }
 
+  const writableCats = writableCategoryOptions(rbac.perms, rbac.isAdmin());
+  const otherCategoryOpts = (code: string): [string, string][] =>
+    writableCats.some(([c]) => c === code) ? writableCats : [[code, code], ...writableCats];
+
   return (
     <>
-      <PageHead title="Master Material" sub={`${db.materials.length} items`}
-        actions={can ? <Btn variant="primary" onClick={() => { setDraft(emptyMaterial(defaultCategoryForTab(tab))); setOriginalCode(null); }}>New material</Btn> : undefined} />
+      <PageHead title="Master Material" sub={`${visibleTotal} items`}
+        actions={can ? <Btn variant="primary" onClick={() => { setDraft(emptyMaterial(defaultCategoryForTab(activeTab))); setOriginalCode(null); }}>New material</Btn> : undefined} />
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
         {tabs.map((t) => (
-          <Chip key={t.id} active={tab === t.id} onClick={() => setTab(t.id)}>
+          <Chip key={t.id} active={activeTab === t.id} onClick={() => setTab(t.id)}>
             {t.label} ({countFor(t.id)})
           </Chip>
         ))}
@@ -144,7 +156,7 @@ export function MaterialsPage() {
               </Field>
             ) : materialTabFor(draft.category) === "other" ? (
               <Field label="Category">
-                <Select value={draft.category} options={categoryOptionsFor(draft.category)}
+                <Select value={draft.category} options={otherCategoryOpts(draft.category)}
                   onChange={(v) => setDraft({
                     ...draft, category: v,
                     ...(originalCode === null ? { unit: defaultUnitForCategory(v) } : {}),
