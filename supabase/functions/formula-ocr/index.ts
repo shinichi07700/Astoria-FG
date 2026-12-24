@@ -19,12 +19,14 @@ Deno.serve(async (req) => {
     { global: { headers: { Authorization: authorization } } },
   );
   const kindHeader = req.headers.get("x-ocr-kind") ?? "formula";
-  const kind = ["formula", "lab", "stab", "machine"].includes(kindHeader) ? kindHeader : "formula";
+  const kind = ["formula", "lab", "stab", "machine", "customerPo", "packaging"].includes(kindHeader) ? kindHeader : "formula";
   const envByKind: Record<string, string | undefined> = {
     formula: Deno.env.get("N8N_OCR_URL"),
     lab: Deno.env.get("N8N_OCR_LAB_URL"),
     stab: Deno.env.get("N8N_OCR_STAB_URL"),
     machine: Deno.env.get("N8N_OCR_MACHINE_URL"),
+    customerPo: Deno.env.get("N8N_OCR_CUSTOMER_PO_URL"),
+    packaging: Deno.env.get("N8N_OCR_PACKAGING_URL"),
   };
   const token = authorization.replace(/^Bearer\s+/i, "");
   const [{ data: claimsData, error }, { data: ocrRow }] = await Promise.all([

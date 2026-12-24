@@ -138,6 +138,7 @@ export function seed(): Db {
         id: f.fps, volumeMl: f.nettoMl, revisi: f.rev, customerId: cid, productName: f.deskripsi,
         fillTolPct: 0, urutanVarian: 0, inkjetSyntax: "", note: "", variants: [], container: [],
         machines: [], steps: [], storageTemp: "", mboxQty: 0, fillMinMl: null, fillMaxMl: null, lines: [],
+        fpsDocNo: "", docDate: "", bulkStatus: "", sourceDocName: "", printPositions: [],
       });
     }
   });

@@ -166,6 +166,16 @@ export interface FormulaMachine {
 
 export interface PackagingLine { materialCode: string; qty: number; supportedBy: "Astoria" | "Customer"; note: string }
 export interface PackStep { step: string; param: string }
+export interface PackagingVariant { name: string; na: string }
+export interface PrintPosition {
+  id: string;
+  caption: string;
+  variant: string;
+  storagePath: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+}
 export interface Packaging {
   id: string;
   customerId: string;
@@ -176,7 +186,7 @@ export interface Packaging {
   revisi: number;
   inkjetSyntax: string;
   note: string;
-  variants: string[];
+  variants: PackagingVariant[];
   container: string[];
   machines: string[];
   steps: PackStep[];
@@ -185,6 +195,11 @@ export interface Packaging {
   fillMinMl: number | null;
   fillMaxMl: number | null;
   lines: PackagingLine[];
+  fpsDocNo: string;
+  docDate: string;
+  bulkStatus: string;
+  sourceDocName: string;
+  printPositions: PrintPosition[];
 }
 
 export interface Mixer { id: string; name: string; vessel: string; capacityKg: number; active: boolean }

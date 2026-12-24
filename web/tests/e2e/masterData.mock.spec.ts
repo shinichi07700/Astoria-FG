@@ -229,3 +229,140 @@ test("new brand locks the code field and derives three letters from the name", a
   await expect(page.locator("#toast-root")).toContainText("Brand saved");
   await expect(page.locator(".tbl tbody tr", { hasText: "GLW" })).toContainText("Glow Lab");
 });
+
+const TINY_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2dIAAAAASUVORK5CYII=",
+  "base64",
+);
+
+test("5-tab packaging editor imports FPS PDF, tags cropped print positions and saves rev 0", async ({ page }) => {
+  await mockCloud(page);
+
+  await page.route("**/functions/v1/formula-ocr", async (route) => {
+    expect(route.request().headers()["x-ocr-kind"]).toBe("packaging");
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify([
+        {
+          ok: true,
+          document: { fileName: "CFPSBA-001-00 Rapunzel.pdf" },
+          packaging: {
+            code: "10099900",
+            fpsDocNo: "CFPSBA-001-00",
+            docDate: "2025-11-28",
+            customer: "Marieskinlian",
+            productName: "Rapunzel Serum For Lash And Brow",
+            revisi: 0,
+            volumeMl: 6,
+            fillTolPct: 2,
+            fillMinMl: 5.88,
+            fillMaxMl: 6.12,
+            storageTemp: "Suhu ruang (15-30 C)",
+            mboxQty: 200,
+            inkjetSyntax: "Exp. MM YYYY / Batch",
+            bulkStatus: "Bulk dari Astoria",
+            variants: [
+              { name: "01 Original", na: "NA18241200123" },
+              { name: "02 Tinted", na: "(NA baru)" },
+            ],
+            container: ["Botol"],
+            lines: [
+              { materialCode: "30200001", name: "Botol Serum", qty: 1, supportedBy: "Customer", isContainer: true, note: "Clear" },
+            ],
+            machines: ["Filling Semi Auto", "Inkjet Printer"],
+            steps: [{ step: "Fill bulk", param: "6 mL ± 2%" }],
+          },
+          warnings: [],
+        },
+      ]),
+    });
+  });
+
+  await page.route("**/storage/v1/object/sign/packaging-print-positions", async (route) => {
+    const body = route.request().postDataJSON() as { paths?: string[] };
+    const paths = body.paths ?? [];
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(paths.map((p) => ({ path: p, signedURL: `/object/sign/packaging-print-positions/${p}?token=mock`, error: null }))),
+    });
+  });
+
+  await page.route("**/storage/v1/object/sign/packaging-print-positions/**", async (route) =>
+    route.fulfill({ status: 200, contentType: "image/png", body: TINY_PNG }),
+  );
+
+  await page.route("**/storage/v1/object/packaging-print-positions/**", async (route) => {
+    if (route.request().method() === "POST") {
+      const path = route.request().url().split("/packaging-print-positions/")[1];
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ Key: `packaging-print-positions/${path}` }),
+      });
+    }
+    return route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+  });
+
+  await page.goto("/packagings");
+  await page.getByRole("button", { name: "New packaging" }).click();
+
+  await expect(page.getByRole("tab", { name: /Identity/ })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /Variants/ })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /Packaging composition/ })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /Packing process/ })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /Print positions/ })).toBeVisible();
+
+  await page.locator('input[type="file"][accept*="pdf"]').setInputFiles({
+    name: "CFPSBA-001-00 Rapunzel.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4 mock"),
+  });
+
+  await expect(page.locator("#toast-root")).toContainText("FPS PDF imported");
+  await expect(page.locator(".import-banner")).toContainText("CFPSBA-001-00 Rapunzel.pdf");
+  await expect(page.locator(".import-banner")).toContainText("Print positions");
+  await expect(page.getByLabel(/Packaging Code/)).toHaveValue("10099900");
+  await expect(page.getByLabel(/Revision/)).toHaveValue("0");
+  await expect(page.getByLabel(/FPS document no\./)).toHaveValue("CFPSBA-001-00");
+
+  await page.getByRole("tab", { name: /Variants/ }).click();
+  await expect(page.locator(".wm-panel table.editor tbody tr")).toHaveCount(2);
+
+  await page.getByRole("tab", { name: /Packaging composition/ }).click();
+  await expect(page.locator(".wm-panel")).toContainText("Botol");
+
+  await page.getByRole("tab", { name: /Packing process/ }).click();
+  await expect(page.locator(".wm-panel")).toContainText("Inkjet Printer");
+
+  await page.getByRole("tab", { name: /Print positions/ }).click();
+  await page.locator('input[type="file"][accept*="image/png"]').first().setInputFiles({
+    name: "bottom-sticker.png",
+    mimeType: "image/png",
+    buffer: TINY_PNG,
+  });
+
+  await expect(page.locator(".pkg-card")).toHaveCount(1);
+  await page.locator(".pkg-card").getByLabel("Caption").fill("Bottom sticker placement");
+  await page.locator(".pkg-card").getByLabel("Applies to").selectOption("01 Original");
+
+  await page.locator(".pkg-thumb").click();
+  await expect(page.locator(".pkg-lightbox")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".pkg-lightbox")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator("#toast-root")).toContainText("Packaging saved");
+
+  const savedRow = page.locator(".tbl tbody tr", { hasText: "10099900" });
+  await expect(savedRow).toContainText("CFPSBA-001-00");
+  await expect(savedRow).toContainText("r0");
+
+  await savedRow.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("tab", { name: /Print positions/ }).click();
+  await expect(page.locator(".pkg-card")).toHaveCount(1);
+  await expect(page.locator(".pkg-card").getByLabel("Applies to")).toHaveValue("01 Original");
+  await expect(page.locator(".pkg-thumb img")).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).last().click();
+});

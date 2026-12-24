@@ -99,6 +99,7 @@ describe("F/G mutations", () => {
       id: "100200101", customerId: "", urutanVarian: 0, productName: "", volumeMl: 100,
       fillTolPct: 0, revisi: 2, inkjetSyntax: "", note: "", variants: [], container: [],
       machines: [], steps: [], storageTemp: "", mboxQty: 0, fillMinMl: null, fillMaxMl: null, lines: [],
+      fpsDocNo: "", docDate: "", bulkStatus: "", sourceDocName: "", printPositions: [],
     }, true);
     const r = store.revisePackagingFG("MSLSKLQ001A01", "100200101");
     expect(r && !("error" in r) && r.kodeFG).toBe("MSLSKLQ001A02");
@@ -111,6 +112,7 @@ describe("F/G mutations", () => {
       id: "100200102", customerId: "", urutanVarian: 0, productName: "", volumeMl: 50,
       fillTolPct: 0, revisi: 2, inkjetSyntax: "", note: "", variants: [], container: [],
       machines: [], steps: [], storageTemp: "", mboxQty: 0, fillMinMl: null, fillMaxMl: null, lines: [],
+      fpsDocNo: "", docDate: "", bulkStatus: "", sourceDocName: "", printPositions: [],
     }, true);
     expect(store.revisePackagingFG("MSLSKLQ001A01", "100200102")).toEqual({ error: "netto" });
   });

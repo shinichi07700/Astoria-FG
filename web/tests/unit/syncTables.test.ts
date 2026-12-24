@@ -125,6 +125,40 @@ describe("sync tables", () => {
     expect(t.fromRow(row)).toMatchObject({ id: fg.id, kodeFG: fg.kodeFG, app: fg.app });
   });
 
+  it("round-trips packaging FPS fields, revision 0, structured variants and print positions", () => {
+    const t = TABLES.find((x) => x.name === "m_packaging")!;
+    const pkg = {
+      id: "10040300", customerId: "CUST-MSL", urutanVarian: 0, productName: "Rapunzel Serum",
+      volumeMl: 6, fillTolPct: 2, revisi: 0, inkjetSyntax: "Exp MM YYYY", note: "",
+      variants: [{ name: "01 Coral", na: "NA18241200001" }],
+      container: ["Botol", "Wiper"], machines: ["Inkjet"], steps: [{ step: "Fill", param: "6 mL" }],
+      storageTemp: "15-30 C", mboxQty: 200, fillMinMl: 5.88, fillMaxMl: 6.12, lines: [],
+      fpsDocNo: "CFPSBA-001-00", docDate: "2025-11-28", bulkStatus: "Bulk dari Astoria",
+      sourceDocName: "rapunzel.pdf",
+      printPositions: [{
+        id: "pp-1", caption: "Bottom sticker", variant: "01 Coral",
+        storagePath: "10040300/pp-1.png", fileName: "bottom.png", contentType: "image/png", sizeBytes: 1200,
+      }],
+    };
+    const row = t.toRow(pkg);
+    expect(row).toMatchObject({
+      id: "10040300", revisi: 0, fps_doc_no: "CFPSBA-001-00", doc_date: "2025-11-28",
+      bulk_status: "Bulk dari Astoria", source_doc_name: "rapunzel.pdf",
+      variants: [{ name: "01 Coral", na: "NA18241200001" }],
+    });
+    expect(t.fromRow(row)).toMatchObject({
+      id: "10040300", revisi: 0, fpsDocNo: "CFPSBA-001-00", docDate: "2025-11-28",
+      bulkStatus: "Bulk dari Astoria", sourceDocName: "rapunzel.pdf",
+      variants: [{ name: "01 Coral", na: "NA18241200001" }],
+      printPositions: pkg.printPositions,
+    });
+    expect(t.fromRow({ id: "LEGACY", variants: ["Shade A", "Shade B"], revisi: 0 })).toMatchObject({
+      revisi: 0,
+      variants: [{ name: "Shade A", na: "" }, { name: "Shade B", na: "" }],
+      printPositions: [],
+    });
+  });
+
   it("flattens BOM lines with their sort index", () => {
     const db = normalizeDb(seed());
     const bom = db.boms[0];

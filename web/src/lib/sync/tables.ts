@@ -1,5 +1,8 @@
 import type { Db } from "../store/types";
 import type { SyncChild, SyncTable } from "./types";
+import {
+  normalizePrintPositions, normalizeVariants, parseRevisi,
+} from "../../features/packagings/normalize";
 
 type Row = Record<string, unknown>;
 const str = (v: unknown) => (v == null ? "" : String(v));
@@ -132,21 +135,25 @@ function packRow(p: Row): Row {
     id: p.id, customer_id: nullable(p.customerId), urutan_varian: num(p.urutanVarian),
     inkjet_syntax: str(p.inkjetSyntax), note: str(p.note), volume_ml: num(p.volumeMl),
     fill_tol_pct: num(p.fillTolPct), lines: arr(p.lines), product_name: str(p.productName),
-    variants: arr(p.variants), container: arr(p.container), machines: arr(p.machines), steps: arr(p.steps),
+    variants: normalizeVariants(p.variants), container: arr(p.container), machines: arr(p.machines), steps: arr(p.steps),
     storage_temp: str(p.storageTemp), mbox_qty: num(p.mboxQty),
     fill_min_ml: p.fillMinMl == null ? null : num(p.fillMinMl),
-    fill_max_ml: p.fillMaxMl == null ? null : num(p.fillMaxMl), revisi: num(p.revisi) || 1,
+    fill_max_ml: p.fillMaxMl == null ? null : num(p.fillMaxMl), revisi: parseRevisi(p.revisi, 0),
+    fps_doc_no: str(p.fpsDocNo), doc_date: str(p.docDate), bulk_status: str(p.bulkStatus),
+    source_doc_name: str(p.sourceDocName), print_positions: normalizePrintPositions(p.printPositions),
   };
 }
 function packFrom(r: Row): Row {
   return {
     id: r.id, customerId: str(r.customer_id), urutanVarian: num(r.urutan_varian),
     productName: str(r.product_name), volumeMl: num(r.volume_ml), fillTolPct: num(r.fill_tol_pct),
-    revisi: num(r.revisi) || 1, inkjetSyntax: str(r.inkjet_syntax), note: str(r.note),
-    variants: arr(r.variants), container: arr(r.container), machines: arr(r.machines),
+    revisi: parseRevisi(r.revisi, 0), inkjetSyntax: str(r.inkjet_syntax), note: str(r.note),
+    variants: normalizeVariants(r.variants), container: arr(r.container), machines: arr(r.machines),
     steps: arr(r.steps), storageTemp: str(r.storage_temp), mboxQty: num(r.mbox_qty),
     fillMinMl: r.fill_min_ml == null ? null : num(r.fill_min_ml),
     fillMaxMl: r.fill_max_ml == null ? null : num(r.fill_max_ml), lines: arr(r.lines),
+    fpsDocNo: str(r.fps_doc_no), docDate: str(r.doc_date), bulkStatus: str(r.bulk_status),
+    sourceDocName: str(r.source_doc_name), printPositions: normalizePrintPositions(r.print_positions),
   };
 }
 function bomRow(b: Row): Row {

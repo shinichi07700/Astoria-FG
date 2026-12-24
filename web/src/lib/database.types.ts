@@ -645,19 +645,24 @@ export type Database = {
       }
       m_packaging: {
         Row: {
+          bulk_status: string
           container: NonNullable<Json>
           customer_id: string | null
+          doc_date: string
           fill_max_ml: number | null
           fill_min_ml: number | null
           fill_tol_pct: number
+          fps_doc_no: string
           id: string
           inkjet_syntax: string
           lines: NonNullable<Json>
           machines: NonNullable<Json>
           mbox_qty: number
           note: string
+          print_positions: NonNullable<Json>
           product_name: string
           revisi: number
+          source_doc_name: string
           steps: NonNullable<Json>
           storage_temp: string
           updated_at: string
@@ -667,19 +672,24 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          bulk_status?: string
           container?: NonNullable<Json>
           customer_id?: string | null
+          doc_date?: string
           fill_max_ml?: number | null
           fill_min_ml?: number | null
           fill_tol_pct?: number
+          fps_doc_no?: string
           id: string
           inkjet_syntax?: string
           lines?: NonNullable<Json>
           machines?: NonNullable<Json>
           mbox_qty?: number
           note?: string
+          print_positions?: NonNullable<Json>
           product_name?: string
           revisi?: number
+          source_doc_name?: string
           steps?: NonNullable<Json>
           storage_temp?: string
           updated_at?: string
@@ -688,19 +698,24 @@ export type Database = {
           volume_ml?: number
         }
         Update: {
+          bulk_status?: string
           container?: NonNullable<Json>
           customer_id?: string | null
+          doc_date?: string
           fill_max_ml?: number | null
           fill_min_ml?: number | null
           fill_tol_pct?: number
+          fps_doc_no?: string
           id?: string
           inkjet_syntax?: string
           lines?: NonNullable<Json>
           machines?: NonNullable<Json>
           mbox_qty?: number
           note?: string
+          print_positions?: NonNullable<Json>
           product_name?: string
           revisi?: number
+          source_doc_name?: string
           steps?: NonNullable<Json>
           storage_temp?: string
           updated_at?: string

@@ -14,8 +14,11 @@ describe("packagingError", () => {
     expect(packagingError({ ...base, id: " " })).toBe("Packaging Code is required");
     expect(packagingError({ ...base, volumeMl: 0 })).toBe("Volume must be greater than 0");
   });
-  it("bounds the revision and the fill band", () => {
-    expect(packagingError({ ...base, revisi: 0 })).toBe("Revision must be between 1 and 99");
+  it("accepts revision 0 through 99 and bounds the fill band", () => {
+    expect(packagingError({ ...base, revisi: 0 })).toBeNull();
+    expect(packagingError({ ...base, revisi: 99 })).toBeNull();
+    expect(packagingError({ ...base, revisi: -1 })).toBe("Revision must be between 0 and 99");
+    expect(packagingError({ ...base, revisi: 100 })).toBe("Revision must be between 0 and 99");
     expect(packagingError({ ...base, fillMinMl: 110 })).toBe("Fill max must be ≥ fill min");
     expect(packagingError({ ...base, fillTolPct: 101 })).toBe("Tolerance must be between 0 and 100%");
   });

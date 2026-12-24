@@ -7,7 +7,7 @@ export type InvokeClient = {
   };
 };
 
-export type OcrKind = "formula" | "lab" | "stab" | "machine";
+export type OcrKind = "formula" | "lab" | "stab" | "machine" | "customerPo" | "packaging";
 
 const TIMEOUT_MSG = "Timed out waiting for the OCR workflow - try again or enter the data manually";
 

@@ -18,7 +18,7 @@ const ROLE_OPTIONS = ROLES.map((r) => [r, r] as [string, string]);
 
 type StatState = AuditStats | "loading" | "error";
 
-const EMPTY_OCR_HOOKS = { formula: "", lab: "", stab: "", machine: "" };
+const EMPTY_OCR_HOOKS = { formula: "", lab: "", stab: "", machine: "", customerPo: "", packaging: "" };
 type OcrHookKey = keyof typeof EMPTY_OCR_HOOKS;
 
 export function SettingsPage() {
@@ -76,6 +76,8 @@ export function SettingsPage() {
           lab: typeof v.lab === "string" ? v.lab : "",
           stab: typeof v.stab === "string" ? v.stab : "",
           machine: typeof v.machine === "string" ? v.machine : "",
+          customerPo: typeof v.customerPo === "string" ? v.customerPo : "",
+          packaging: typeof v.packaging === "string" ? v.packaging : "",
         });
       });
     return () => { cancelled = true; };
@@ -115,6 +117,8 @@ export function SettingsPage() {
       lab: ocrHooks.lab.trim(),
       stab: ocrHooks.stab.trim(),
       machine: ocrHooks.machine.trim(),
+      customerPo: ocrHooks.customerPo.trim(),
+      packaging: ocrHooks.packaging.trim(),
     };
     const { error } = await getSupabase()
       .from("meta_kv")
@@ -233,6 +237,14 @@ export function SettingsPage() {
           <Field label="Machine setup">
             <TextInput type="url" placeholder="https://…/webhook/astoria/machine-ocr"
               value={ocrHooks.machine} onChange={(e) => patchHook("machine", e.target.value)} />
+          </Field>
+          <Field label="Customer PO">
+            <TextInput type="url" placeholder="https://…/webhook/astoria/customer-po-ocr"
+              value={ocrHooks.customerPo} onChange={(e) => patchHook("customerPo", e.target.value)} />
+          </Field>
+          <Field label="Final Product Sheet (FPS / Packaging)">
+            <TextInput type="url" placeholder="https://…/webhook/astoria/packaging-ocr"
+              value={ocrHooks.packaging} onChange={(e) => patchHook("packaging", e.target.value)} />
           </Field>
         </div>
       </Card>

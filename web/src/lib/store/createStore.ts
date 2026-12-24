@@ -17,6 +17,7 @@ import {
 } from "./types";
 import { DEFAULT_SALES_REPS, parseSalesNames } from "../salesOptions";
 import { brandCustomerIds } from "../brandOptions";
+import { normalizePackaging, parseRevisi } from "../../features/packagings/normalize";
 
 export const STORE_KEY = "astoria_fg_suite_v1";
 
@@ -243,7 +244,7 @@ export function normalizeDb(raw: Partial<Db> | null | undefined): Db {
     formulaLab: base.formulaLab ?? [],
     formulaStab: base.formulaStab ?? [],
     formulaMachine: base.formulaMachine ?? [],
-    packagings: base.packagings ?? [],
+    packagings: ((base.packagings ?? []) as Partial<Packaging>[]).map((p) => normalizePackaging(p)),
     mixers: base.mixers ?? [],
     boms: (base.boms ?? []) as Bom[],
     customerPos: base.customerPos ?? [],
@@ -272,15 +273,6 @@ export function normalizeDb(raw: Partial<Db> | null | undefined): Db {
       ...a, entity: canonicalEntity(String(a.entity ?? "")),
     })),
   };
-  db.packagings.forEach((p) => {
-    if (p.volumeMl == null) {
-      const lo = Number((p as unknown as { fillMin?: number }).fillMin) || 0;
-      const hi = Number((p as unknown as { fillMax?: number }).fillMax) || 0;
-      p.volumeMl = lo;
-      p.fillTolPct = lo > 0 && hi > lo ? Math.round(((hi - lo) / lo) * 10000) / 100 : 0;
-    }
-    if (p.fillTolPct == null) p.fillTolPct = 0;
-  });
   refreshDerived(db);
   return db;
 }
@@ -486,7 +478,7 @@ export function createStore(opts: {
       if (formula && !rec.app) rec.app = Engine.appOf(formula.kategori);
       if (formula && !rec.form) rec.form = formula.dosageForm;
       if (pack && !rec.nettoMl) rec.nettoMl = Number(pack.volumeMl) || 0;
-      if (pack && !rec.rev) rec.rev = Number(pack.revisi) || 1;
+      if (pack && !rec.rev) rec.rev = parseRevisi(pack.revisi, 0);
       if (!rec.seq) {
         rec.seq = Engine.seqFor(db.fgs, rec.brandId, rec.app, rec.form, rec.formulaId);
         if (!rec.seq) throw new Error("Sequence overflow — max 999 for this brand/category/form");
@@ -552,10 +544,11 @@ export function createStore(opts: {
     const pack = masterById("packaging", newPackagingId);
     if (!old || !pack) return null;
     if (Number(pack.volumeMl) !== Number(old.nettoMl)) return { error: "netto" };
-    if ((Number(pack.revisi) || 1) <= old.rev) return { error: "rev" };
+    const nextRev = parseRevisi(pack.revisi, 0);
+    if (nextRev <= old.rev) return { error: "rev" };
     const rec: Fg = JSON.parse(JSON.stringify(old)) as Fg;
     rec.packagingId = pack.id; rec.fps = pack.id;
-    rec.rev = Number(pack.revisi) || 1;
+    rec.rev = nextRev;
     rec.kodeNA = ""; rec.tglExpire = ""; rec.discontinue = false;
     old.discontinue = true;
     saveFG(old, false, oldId);
