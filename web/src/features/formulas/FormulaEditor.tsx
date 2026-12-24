@@ -9,7 +9,7 @@ import { useDb, useStore } from "../../store/StoreProvider";
 import {
   Btn, ComboBox, Field, Modal, Select, TextArea, TextInput, useToast,
 } from "../../ui/primitives";
-import { emptyLab, emptyMachine, emptyStab, sumPct } from "./helpers";
+import { emptyLab, emptyMachine, emptyStab, stabRollup, sumPct } from "./helpers";
 import { mapToFormulaDraft, mapToLabDraft, mapToMachineDraft, mapToStabDraft } from "./ocrDrafts";
 import { LabPane } from "./panes/LabPane";
 import { StabPane } from "./panes/StabPane";
@@ -97,14 +97,15 @@ export function FormulaEditor({ row, isNew, onClose }: { row: Formula; isNew: bo
     if (isNew && db.formulas.some((f) => f.id === id)) return toast("Formula code already exists", "err");
     if (formula.lines.some((l) => !l.materialCode)) return toast("Every composition line needs a material", "err");
     const stamp = { status: "Draft", updated: Engine.todayISO(), by: db.meta.user.name };
-    const clean: Formula = {
-      ...formula, id,
-      lines: formula.lines.map((l) => ({ ...l, pct: Number(l.pct) || 0 })),
-      bj: Number(formula.bj) || 1,
-    };
     const hadLab = db.formulaLab.some((r) => r.id === row.id);
     const hadStab = db.formulaStab.some((r) => r.id === row.id);
     const hadMachine = db.formulaMachine.some((r) => r.id === row.id);
+    const clean: Formula = {
+      ...formula, id,
+      ...(hadStab || hasStab ? stabRollup(stab) : {}),
+      lines: formula.lines.map((l) => ({ ...l, pct: Number(l.pct) || 0 })),
+      bj: Number(formula.bj) || 1,
+    };
     store.saveMaster("formula", clean, isNew, isNew ? null : row.id);
     if (!isNew || hasLab) store.saveMaster("formulaLab", { ...lab, id, ...stamp }, !hadLab, id);
     if (!isNew || hasStab) store.saveMaster("formulaStab", { ...stab, id, ...stamp }, !hadStab, id);

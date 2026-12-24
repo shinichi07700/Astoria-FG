@@ -4,7 +4,7 @@ import type { Formula } from "../../lib/store/types";
 import { useDb, useRbac, useStore } from "../../store/StoreProvider";
 import { PageHead, useConfirm, useToast } from "../../ui/primitives";
 import { FormulaEditor } from "./FormulaEditor";
-import { emptyFormula, sumPct } from "./helpers";
+import { effectiveStab, emptyFormula, sumPct, type StabSummary } from "./helpers";
 
 const CATS = Object.keys(Engine.APP_MAP);
 const DOSAGE_LABEL = new Map<string, string>(Engine.DOSAGE_FORMS);
@@ -55,6 +55,8 @@ export function FormulasPage() {
 
   const customerName = (id: string) => db.customers.find((c) => c.id === id)?.name || "";
   const matName = new Map(db.materials.map((m) => [m.code, m.name]));
+  const stabById = new Map(db.formulaStab.map((r) => [r.id, r]));
+  const stabFor = (f: Formula): StabSummary => effectiveStab(f, stabById.get(f.id));
   const needle = q.trim().toLowerCase();
 
   const list = db.formulas.filter((f) => {
@@ -65,7 +67,8 @@ export function FormulasPage() {
       if (!hay.includes(needle)) return false;
     }
     if (stab) {
-      const v = [f.stabTk || "-", f.stabTkul || "-", f.stabT50 || "-", f.stabTm || "-"];
+      const st = stabFor(f);
+      const v = [st.stabTk, st.stabTkul, st.stabT50, st.stabTm];
       if (stab === "fail" && !v.includes("Fail")) return false;
       if (stab === "run" && !v.includes("Running")) return false;
       if (stab === "pass" && v.some((x) => x !== "Pass")) return false;
@@ -154,17 +157,20 @@ export function FormulasPage() {
         <div>
           <h3>Stability Tests</h3>
           <div className="ffs-timeline">
-            {TESTS.map((t, i) => {
-              const s = stabOf(f[t[0]]);
-              return (
-                <div key={t[1]} className={"ffs-tnode " + s.cls}>
-                  <span className="dot">{i + 1}</span>
-                  <b>{t[1]}</b>
-                  <small>{t[2]}</small>
-                  <em>{s.word}</em>
-                </div>
-              );
-            })}
+            {(() => {
+              const st = stabFor(f);
+              return TESTS.map((t, i) => {
+                const s = stabOf(st[t[0]]);
+                return (
+                  <div key={t[1]} className={"ffs-tnode " + s.cls}>
+                    <span className="dot">{i + 1}</span>
+                    <b>{t[1]}</b>
+                    <small>{t[2]}</small>
+                    <em>{s.word}</em>
+                  </div>
+                );
+              });
+            })()}
           </div>
         </div>
         {f.note && <p className="ffs-pnotes"><b>Notes:</b> {f.note}</p>}
@@ -273,10 +279,13 @@ export function FormulasPage() {
                         <td className="ffs-num">{ph}</td>
                         <td className="ffs-num">{f.viscosity || "-"}</td>
                         <td className="ffs-num">{f.lines.length || <span style={{ color: "var(--faint)" }}>0</span>}</td>
-                        {TESTS.map((t) => {
-                          const s = stabOf(f[t[0]]);
-                          return <td key={t[1]} className="ffs-lamps"><span className={"ffs-lamp " + s.cls} title={t[1] + ": " + s.word} /></td>;
-                        })}
+                        {(() => {
+                          const st = stabFor(f);
+                          return TESTS.map((t) => {
+                            const s = stabOf(st[t[0]]);
+                            return <td key={t[1]} className="ffs-lamps"><span className={"ffs-lamp " + s.cls} title={t[1] + ": " + s.word} /></td>;
+                          });
+                        })()}
                         <td className="ffs-expc">
                           <button className="ffs-btn-exp" type="button" aria-label={"Toggle details for " + f.id}>
                             <svg width="16" height="16" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg>
